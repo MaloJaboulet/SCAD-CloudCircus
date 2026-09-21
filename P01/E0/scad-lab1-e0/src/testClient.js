@@ -18,6 +18,11 @@ async function runSequential(n) {
 	const times = [];
 	for (let i = 0; i < n; i++) {
 		times.push(await invokeOnce());
+		console.log(`Invocation ${i + 1} of ${n} complete`);
+		if (i % 10 === 0) {
+			console.log(`Waiting for 30 seconds...`);
+			await new Promise((resolve) => setTimeout(resolve, 30000));
+		}
 	}
 	return times;
 }

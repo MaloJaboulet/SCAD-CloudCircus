@@ -7,15 +7,15 @@ The code runs for a small time with the CPU in Cloudflare. The rest of the time 
 Running sequential invocations...
 
 === Sequential (n=100) ===
-- min:    2514.97 ms
-- max:    2633.50 ms
-- mean:   2520.88 ms
-- median: 2518.87 ms
+- min:    2027.29 ms
+- max:    2175.24 ms
+- mean:   2040.51 ms
+- median: 2031.31 ms
 
 Running concurrent invocations...
 
 === Concurrent (n=100) ===
-- min:    2606.92 ms
-- max:    3307.37 ms
-- mean:   2882.76 ms
-- median: 2861.76 ms
+- min:    2088.97 ms
+- max:    9643.44 ms
+- mean:   4865.81 ms
+- median: 4528.84 ms

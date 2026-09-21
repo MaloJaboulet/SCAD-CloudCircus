@@ -12,14 +12,10 @@ export default {
 	async fetch(request) {
 		const start = Date.now();
 		const n = 300_000;
-		const targetMs = 2500;
 
 		const primeCount = countPrimesBelow(n);
 
-		const remaining = targetMs - (Date.now() - start);
-		if (remaining > 0) {
-			await sleep(remaining);
-		}
+		await sleep(2000);
 
 		const totalMs = Date.now() - start;
 
