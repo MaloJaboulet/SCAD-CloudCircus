@@ -19,3 +19,20 @@ Running concurrent invocations...
 - max:    9643.44 ms
 - mean:   4865.81 ms
 - median: 4528.84 ms
+
+## 2. Run
+21.09.2026 19:30
+
+=== Sequential (n=100) ===
+- min:    2018.36 ms
+- max:    2200.16 ms
+- mean:   2036.68 ms
+- median: 2027.56 ms
+
+Running concurrent invocations...
+
+=== Concurrent (n=100) ===
+- min:    2107.30 ms
+- max:    2533.61 ms
+- mean:   2180.77 ms
+- median: 2154.58 ms
