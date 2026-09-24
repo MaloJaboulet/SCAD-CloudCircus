@@ -1,0 +1,20 @@
+{
+  "name": "scad-lab1-e4",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "dev": "wrangler dev",
+    "start": "wrangler dev",
+    "test": "vitest"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.0.0",
+    "vitest": "~4.1.0",
+    "wrangler": "^4.136.0"
+  },
+  "dependencies": {
+    "express": "^5.2.1",
+    "moment-timezone": "^0.6.4"
+  }
+}
