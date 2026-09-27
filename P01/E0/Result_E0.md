@@ -1,5 +1,6 @@
 # Lab 01 - EO Results
-The code runs for a small time with the CPU in Cloudflare. The rest of the time it does a wait. The CPU can only be active with a max of 10ms before the error 1102 stops the worker.
+The function counts the number of primes between 1 and the specified number. In our test we found out that 300'000 was the maximum number that can be processed without issues. We tried lager number, but the function got flacky, sometimes working, sometimes failing.
+The code runs for a small time with the CPU in Cloudflare. The rest of the time it does a wait. The CPU can only be active for a max of 10ms before the error 1102 stops the worker.
 
 ## 1. Run
 20.09.2026 14:20
