@@ -36,3 +36,9 @@ Running concurrent invocations...
 - max:    2533.61 ms
 - mean:   2180.77 ms
 - median: 2154.58 ms
+
+---
+Author:
+- Malo Jaboulet (jaboumal)
+- Elias Marti (martiel3)
+- Leo Widmer (widmele2)
