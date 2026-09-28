@@ -55,4 +55,7 @@ Running concurrent invocations...
 
 
 ---
-Author: Malo Jaboulet (jaboumal)
+Author:
+- Malo Jaboulet (jaboumal)
+- Elias Marti (martiel3)
+- Leo Widmer (widmele2)
