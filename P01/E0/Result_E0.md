@@ -38,6 +38,22 @@ Running concurrent invocations...
 - mean:   2180.77 ms
 - median: 2154.58 ms
 
+## 3. Run
+28.09.2026 10:00
+
+=== Sequential (n=100) ===
+- min:    2015.96 ms
+- max:    3629.87 ms
+- mean:   2046.02 ms
+- median: 2021.70 ms
+
+Running concurrent invocations...
+
+=== Concurrent (n=100) ===
+- min:    2096.10 ms
+- max:    2528.26 ms
+- mean:   2293.07 ms
+- median: 2283.07 ms
 ---
 Author:
 - Malo Jaboulet (jaboumal)
