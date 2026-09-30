@@ -114,3 +114,59 @@ xychart-beta
 The sequential runtime remains effectively unchanged. Concurrent execution is
 also broadly comparable, with small differences attributable to request timing
 and Cloudflare server load rather than the added libraries.
+
+## Runtime Comparison: E0 to E7
+
+This comparison shows the runtime change from the E0 prime-counting worker to
+E7, which additionally fetches a product list from an external webshop API.
+Each run contains 100 sequential and 100 concurrent invocations. The results
+therefore include the additional API request and its network latency.
+
+### Mean runtime
+
+Red line mean E0 concurrent, yellow line mean E7 concurrent, blue line mean E0 sequential, green line mean E7 sequential
+
+```mermaid
+xychart-beta
+	title "Mean runtime: E0 vs E7"
+	x-axis ["Run 1", "Run 2", "Run 3"]
+	y-axis "Runtime (ms)" 1800 --> 3000
+	line "E0 sequential" [2035.36, 2036.68, 2046.02]
+	line "E7 sequential" [2073.18, 2046.67, 2089.14]
+	line "E0 concurrent" [2367.52, 2180.77, 2293.07]
+	line "E7 concurrent" [2490.69, 2377.24, 2763.68]
+```
+
+### Median runtime
+
+Red line median E0 concurrent, yellow line median E7 concurrent, blue line median E0 sequential, green line median E7
+sequential
+
+```mermaid
+xychart-beta
+	title "Median runtime: E0 vs E7"
+	x-axis ["Run 1", "Run 2", "Run 3"]
+	y-axis "Runtime (ms)" 1800 --> 3000
+	line "E0 sequential" [2025.30, 2027.56, 2021.70]
+	line "E7 sequential" [2053.91, 2031.56, 2067.23]
+	line "E0 concurrent" [2359.31, 2154.58, 2283.07]
+	line "E7 concurrent" [2509.15, 2389.99, 2767.80]
+```
+
+### Summary
+
+| Mode       | E0 average mean | E7 average mean |               Change |
+|------------|----------------:|----------------:|---------------------:|
+| Sequential |      2039.35 ms |      2069.66 ms |   +30.31 ms (+1.49%) |
+| Concurrent |      2280.45 ms |      2543.87 ms | +263.42 ms (+11.55%) |
+
+| Mode       | E0 average median | E7 average median |               Change |
+|------------|------------------:|------------------:|---------------------:|
+| Sequential |        2024.85 ms |        2050.90 ms |   +26.05 ms (+1.29%) |
+| Concurrent |        2265.65 ms |        2555.65 ms | +290.00 ms (+12.80%) |
+
+The external API call adds a small overhead during sequential execution, with
+the average mean increasing by 1.49% and the average median by 1.29%.
+Concurrent execution shows a larger increase of 11.55% for the average mean
+and 12.80% for the average median. The additional variation is consistent
+with external API response time, Cloudflare server load, and network latency.
