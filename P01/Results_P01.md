@@ -68,7 +68,13 @@ under concurrent load.
 
 ---
 Author:
+
 - Elias Marti (martiel3)
+
+Peer reviewers:
+
+- Leo Widmer (widmele2)
+- Malo Jaboulet (jaboumal)
 
 ## Function Size Limit: E3
 
@@ -81,7 +87,13 @@ lines can be uploaded, subject to the 64 MB limit.
 
 ---
 Author:
+
 - Malo Jaboulet (jaboumal)
+
+Peer reviewers:
+
+- Leo Widmer (widmele2)
+- Elias Marti (martiel3)
 
 ## Runtime Comparison: E0 to E4
 
@@ -133,9 +145,8 @@ and Cloudflare server load rather than the added libraries.
 
 ---
 Author:
-- Malo Jaboulet (jaboumal)
 
-Peer reviewers:
+- Malo Jaboulet (jaboumal)
 - Leo Widmer (widmele2)
 - Elias Marti (martiel3)
 
@@ -197,4 +208,29 @@ with external API response time, Cloudflare server load, and network latency.
 
 ---
 Author:
+
 - Leo Widmer (widmele2)
+
+Peer reviewers:
+
+- Malo Jaboulet (jaboumal)
+- Elias Marti (martiel3)
+
+---
+## Cloudflare Free-tier limits
+[Cloudflare Workers limits documentation](https://developers.cloudflare.com/workers/platform/limits/)
+
+### Workers
+
+| Resource                          |                    Free limit |
+|-----------------------------------|------------------------------:|
+| Worker requests                   |               100,000 per day |
+| CPU time                          |          10 ms per invocation |
+| Memory                            |            128 MB per isolate |
+| Subrequests                       |             50 per invocation |
+| Simultaneous outgoing connections |                 6 per request |
+| Worker size                       |                        64 MiB |
+| Request body                      |                        100 MB |
+| Environment variables             | 64 per Worker, 5 KB per value |
+| Workers per account               |                           100 |
+| Cron triggers                     |                 5 per account |
