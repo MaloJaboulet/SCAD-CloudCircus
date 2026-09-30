@@ -107,6 +107,4 @@ Blue median time in sequential execution; green median time in concurrent execut
 ---
 Author:
 
-- Malo Jaboulet (jaboumal)
 - Elias Marti (martiel3)
-- Leo Widmer (widmele2)
