@@ -2,9 +2,10 @@
 
 I conducted three load tests on the Cloudflare Worker with 770 kB input data.
 The input was passed to the function as JSON in the request body via POST requests.
+Despite Cloudflare's 100 MB request body size limit, larger payloads (1.5 MB) triggered HTTP 503 errors because processing exceeded the 10 ms CPU time limit per request.
 Sequential requests remained stable at around 2100 ms across all runs.
-Concurrent requests got slower over time because of rate-limiting by Cloudflare.
-Sequential mode is recommended for reliable and fast performance, while concurrent testing should be used less often to avoid exceeding quotas.
+Concurrent requests got slower over time because Cloudflare's 10 ms CPU time limit per request forced the worker to queue and throttle simultaneous requests.
+Sequential mode is recommended for reliable performance on the Free Plan, while payload size and concurrent request counts should be limited to stay within CPU time constraints.
 
 ## Run 1
 27.09.2026 21:15
