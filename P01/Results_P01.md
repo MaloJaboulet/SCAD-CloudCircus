@@ -68,7 +68,7 @@ under concurrent load.
 
 ---
 Author:
-- Malo Jaboulet (jaboumal)
+- Elias Marti (martiel3)
 
 ## Function Size Limit: E3
 
@@ -81,7 +81,7 @@ lines can be uploaded, subject to the 64 MB limit.
 
 ---
 Author:
-- Elias Marti (martiel3)
+- Malo Jaboulet (jaboumal)
 
 ## Runtime Comparison: E0 to E4
 
