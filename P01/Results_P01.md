@@ -1,5 +1,63 @@
 # P01
 
+## Runtime Comparison: E0 to E1
+
+This comparison shows the runtime change from the E0 prime-counting worker to
+E1, which processes a 770 kB JSON request body. Each run contains 100
+sequential and 100 concurrent invocations. Because E1 changes both the
+workload and the request size, the results indicate the effect of processing a
+large payload rather than the cost of a code-only change.
+
+### Mean runtime
+
+Red line mean E0 concurrent, yellow line mean E1 concurrent, blue line mean E0 sequential, green line mean E1 sequential
+
+```mermaid
+xychart-beta
+	title "Mean runtime: E0 vs E1"
+	x-axis ["Run 1", "Run 2", "Run 3"]
+	y-axis "Runtime (ms)" 1800 --> 8000
+	line "E0 sequential" [2035.36, 2036.68, 2046.02]
+	line "E1 sequential" [2102.17, 2118.12, 2160.80]
+	line "E0 concurrent" [2367.52, 2180.77, 2293.07]
+	line "E1 concurrent" [3264.82, 3877.20, 7788.27]
+```
+
+### Median runtime
+
+Red line median E0 concurrent, yellow line median E1 concurrent, blue line median E0 sequential, green line median E1
+sequential
+
+```mermaid
+xychart-beta
+	title "Median runtime: E0 vs E1"
+	x-axis ["Run 1", "Run 2", "Run 3"]
+	y-axis "Runtime (ms)" 1800 --> 8500
+	line "E0 sequential" [2025.30, 2027.56, 2021.70]
+	line "E1 sequential" [2072.00, 2099.17, 2149.16]
+	line "E0 concurrent" [2359.31, 2154.58, 2283.07]
+	line "E1 concurrent" [3387.29, 3611.65, 8342.38]
+```
+
+### Summary
+
+| Mode       | E0 average mean | E1 average mean |                 Change |
+|------------|----------------:|----------------:|-----------------------:|
+| Sequential |      2039.35 ms |      2127.03 ms |     +87.68 ms (+4.30%) |
+| Concurrent |      2280.45 ms |      4976.76 ms | +2696.31 ms (+118.23%) |
+
+| Mode       | E0 average median | E1 average median |                 Change |
+|------------|------------------:|------------------:|-----------------------:|
+| Sequential |        2024.85 ms |        2106.78 ms |     +81.92 ms (+4.05%) |
+| Concurrent |        2265.65 ms |        5113.77 ms | +2848.12 ms (+125.71%) |
+
+Sequential execution is only slightly slower in E1, with an average mean
+increase of 4.30%. Concurrent execution is substantially slower and becomes
+increasingly unstable across the E1 runs, reaching an average mean increase of
+118.23% and an average median increase of 125.71%. This is consistent with the
+additional 770 kB payload and the resulting request queuing and throttling
+under concurrent load.
+
 ## Function Size Limit: E3
 
 The function size was increased incrementally from 10,000 to 1,000,000 lines.
@@ -16,7 +74,9 @@ added `moment-timezone` and `expressJS` to the E0 prime-counting worker.
 Each run contains 100 sequential and 100 concurrent invocations.
 
 ### Mean runtime
+
 Red line mean E0 concurrent, yellow line mean E4 concurrent, blue line mean E0 sequential, green line mean E4 sequential
+
 ```mermaid
 xychart-beta
 	title "Mean runtime: E0 vs E4"
@@ -29,7 +89,10 @@ xychart-beta
 ```
 
 ### Median runtime
-Red line median E0 concurrent, yellow line median E4 concurrent, blue line median E0 sequential, green line median E4 sequential
+
+Red line median E0 concurrent, yellow line median E4 concurrent, blue line median E0 sequential, green line median E4
+sequential
+
 ```mermaid
 xychart-beta
 	title "Median runtime: E0 vs E4"
