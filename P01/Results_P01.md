@@ -1,5 +1,14 @@
 # P01
 
+## Function Size Limit: E3
+
+The function size was increased incrementally from 10,000 to 1,000,000 lines.
+Functions with 10,000 and 100,000 lines were accepted, while the 1,000,000-line
+function was rejected after deployment because it exceeded the Cloudflare
+Workers size limit. The deployed function was expanded to approximately
+2.5 million lines. Based on this test, functions of approximately 800,000
+lines can be uploaded, subject to the 64 MB limit.
+
 ## Runtime Comparison: E0 to E4
 
 This comparison shows how the runtime changed after the E4 implementation
