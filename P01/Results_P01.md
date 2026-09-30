@@ -66,6 +66,10 @@ increasingly unstable across the E1 runs, reaching an average mean increase of
 additional 770 kB payload and the resulting request queuing and throttling
 under concurrent load.
 
+---
+Author:
+- Malo Jaboulet (jaboumal)
+
 ## Function Size Limit: E3
 
 The function size was increased incrementally from 10,000 to 1,000,000 lines.
@@ -74,6 +78,10 @@ function was rejected after deployment because it exceeded the Cloudflare
 Workers size limit. The deployed function was expanded to approximately
 2.5 million lines. Based on this test, functions of approximately 800,000
 lines can be uploaded, subject to the 64 MB limit.
+
+---
+Author:
+- Elias Marti (martiel3)
 
 ## Runtime Comparison: E0 to E4
 
@@ -122,6 +130,14 @@ xychart-beta
 The sequential runtime remains effectively unchanged. Concurrent execution is
 also broadly comparable, with small differences attributable to request timing
 and Cloudflare server load rather than the added libraries.
+
+---
+Author:
+- Malo Jaboulet (jaboumal)
+
+Peer reviewers:
+- Leo Widmer (widmele2)
+- Elias Marti (martiel3)
 
 ## Runtime Comparison: E0 to E7
 
@@ -178,3 +194,7 @@ the average mean increasing by 1.49% and the average median by 1.29%.
 Concurrent execution shows a larger increase of 11.55% for the average mean
 and 12.80% for the average median. The additional variation is consistent
 with external API response time, Cloudflare server load, and network latency.
+
+---
+Author:
+- Leo Widmer (widmele2)
