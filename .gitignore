@@ -145,3 +145,6 @@ vite.config.ts.timestamp-*
 /.junie/
 .vscode
 .wrangler
+
+# vars file for local development
+.dev.vars
