@@ -9,9 +9,6 @@ public class FeedbackDTO {
 	private String message;
 	private long createdAt;
 
-	/**
-	 * Required by Gson and Firestore.
-	 */
 	public FeedbackDTO() {
 	}
 
@@ -59,9 +56,6 @@ public class FeedbackDTO {
 		return Instant.ofEpochMilli(createdAt).toString();
 	}
 
-	/**
-	 * Trim all client-supplied text; null becomes "".
-	 */
 	public void normalize() {
 		name = trim(name);
 		category = trim(category);
@@ -69,16 +63,10 @@ public class FeedbackDTO {
 		message = trim(message);
 	}
 
-	/**
-	 * Overwrite any client-supplied timestamp with the server time.
-	 */
 	public void stamp(Instant now) {
 		createdAt = now.toEpochMilli();
 	}
 
-	/**
-	 * Value of a schema field by name.
-	 */
 	public String value(String field) {
 		return switch (field) {
 			case "name" -> name;
