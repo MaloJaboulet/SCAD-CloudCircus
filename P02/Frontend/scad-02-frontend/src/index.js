@@ -1,4 +1,4 @@
-import {getSchema, submitFeedback, listFeedback, getAnalytics} from "./mock.js";
+import {getSchema, submitFeedback, listFeedback, getAnalytics, NotImplementedError} from "./apiClient.js";
 
 const esc = (s) =>
 	String(s ?? "").replace(/[&<>"']/g, (c) =>
@@ -34,29 +34,35 @@ async function showForm() {
 	const schema = await getSchema();
 	return page("Feedback", `
     <h1>Feedback</h1>
-    <nav><a href="/feedback">All feedback</a><a href="/analytics">Analytics</a></nav>
+    <!-- TODO: re-enable once list/analytics and admin auth exist
+    <nav><a href="/feedback">All feedback</a><a href="/analytics">Analytics</a></nav> -->
     <form method="POST" action="/">${schema.map(renderField).join("")}
     <button type="submit">Send feedback</button></form>`);
 }
 
-async function handleSubmit(request) {
+async function handleSubmit(request, env) {
 	const form = await request.formData();
 	const data = {};
 	for (const [k, v] of form.entries()) data[k] = String(v);
-	const out = await submitFeedback(data);
-	return page("Thanks", `<h1>Thank you!</h1><p>Feedback stored at ${esc(out.timestamp)}.</p><p><a href="/">Back</a></p>`, 201);
+	try {
+		const out = await submitFeedback(data, env);
+		return page("Thanks", `<h1>Thank you!</h1><p>Feedback stored at ${esc(out.timestamp)}.</p><p><a href="/">Back</a></p>`, 201);
+	} catch (e) {
+		console.error(e);
+		return page("Error", `<h1>Could not store feedback</h1><p>${esc(e.message)}</p><p><a href="/">Back</a></p>`, 502);
+	}
 }
 
-async function showFeedback() {
-	const rows = await listFeedback();
+async function showFeedback(env) {
+	const rows = await listFeedback(env);
 	const body = rows.map((r) => `<tr><td>${esc(r.createdAtIso)}</td><td>${esc(r.name)}</td>
     <td>${esc(r.category)}</td><td>${esc(r.rating)}</td><td>${esc(r.message)}</td></tr>`).join("");
 	return page("All feedback", `<h1>All feedback (${rows.length})</h1><nav><a href="/">Form</a><a href="/analytics">Analytics</a></nav>
     <table><tr><th>Time (UTC)</th><th>Name</th><th>Category</th><th>Rating</th><th>Message</th></tr>${body}</table>`);
 }
 
-async function showAnalytics() {
-	const a = await getAnalytics();
+async function showAnalytics(env) {
+	const a = await getAnalytics(env);
 	const table = (obj) => `<table>${Object.entries(obj).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("")}</table>`;
 	return page("Analytics", `<h1>Analytics</h1><nav><a href="/">Form</a><a href="/feedback">All feedback</a></nav>
     <p><b>Total feedback:</b> ${esc(a.totalFeedback)}</p>
@@ -68,15 +74,19 @@ async function showAnalytics() {
 }
 
 export default {
-	async fetch(request) {
+	async fetch(request, env) {
 		const {pathname} = new URL(request.url);
 		try {
 			if (pathname === "/" && request.method === "GET") return await showForm();
-			if (pathname === "/" && request.method === "POST") return await handleSubmit(request);
-			if (pathname === "/feedback") return await showFeedback();
-			if (pathname === "/analytics") return await showAnalytics();
+			if (pathname === "/" && request.method === "POST") return await handleSubmit(request, env);
+			// TODO: admin auth (HTTP Basic, ADMIN_PASSWORD secret) MUST be added here
+			// before these two routes return real data.
+			if (pathname === "/feedback") return await showFeedback(env);
+			if (pathname === "/analytics") return await showAnalytics(env);
 			return page("Not found", "<h1>404</h1>", 404);
 		} catch (e) {
+			if (e instanceof NotImplementedError)
+				return page("Not implemented", `<h1>Not implemented yet</h1><p>${esc(e.message)}</p>`, 501);
 			console.error(e);
 			return page("Error", "<h1>Service temporarily unavailable</h1>", 503);
 		}
