@@ -4,7 +4,7 @@ export async function getSchema(env, ctx) {
 		const key = new Request(env.SCHEMA_URL);
 		let res = await cache.match(key);
 		if (!res) {
-			res = await fetch(env.SCHEMA_URL, {headers: {"X-Internal-Key": env.INTERNAL_KEY}});
+			res = await fetch(env.SCHEMA_URL);
 			if (!res.ok) throw new Error(`schema backend returned HTTP ${res.status}`);
 			res = new Response(res.body, res);
 			res.headers.set("Cache-Control", "public, max-age=300");

@@ -48,11 +48,12 @@ export const loginPage = (target, error = "") =>
     <button type="submit">Log in</button></form>
     <p><a href="/">Back to form</a></p>`, error ? 401 : 200);
 
-// The list backend returns createdAt as epoch millis; accept an ISO string too.
-const isoTime = (r) =>
-	typeof r.createdAt === "string" ? r.createdAt
-		: typeof r.createdAt === "number" ? new Date(r.createdAt).toISOString()
-			: "";
+const toSeconds = (v) => {
+	const d = new Date(v);
+	return Number.isNaN(d.getTime()) ? "" : d.toISOString().slice(0, 19).replace("T", " ");
+};
+
+const isoTime = (r) => toSeconds(r.createdAt);
 
 export const feedbackPage = (rows) => {
 	// Spalten aus den Antworten ableiten, in der Reihenfolge des ersten Auftretens
@@ -68,8 +69,10 @@ export const feedbackPage = (rows) => {
 
 export const analyticsPage = (a) => {
 	const fr = a.feedbackFrequency || {};
-	const table = (obj) => `<table>${Object.entries(obj || {}).map(([k, v]) =>
-		`<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("")}</table>`;
+	const table = (obj, keyHeader, valueHeader) =>
+		`<table><tr><th>${esc(keyHeader)}</th><th>${esc(valueHeader)}</th></tr>${
+			Object.entries(obj || {}).map(([k, v]) =>
+				`<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("")}</table>`;
 	return page("Analytics", `<h1>Analytics</h1>
     <nav><a href="/">Form</a><a href="/feedback">All feedback</a></nav>
     <p><b>Total feedback:</b> ${esc(a.feedbackCount)}</p>
@@ -77,8 +80,8 @@ export const analyticsPage = (a) => {
     <p><b>Average characters per feedback:</b> ${esc(a.averageMessageCharacters)}</p>
     <p><b>Average rating:</b> ${esc(a.averageRating)}</p>
     <p><b>Average per day:</b> ${esc(fr.averagePerDay)}</p>
-    <p><b>First / last feedback:</b> ${esc(fr.firstFeedbackAt)} / ${esc(fr.lastFeedbackAt)}</p>
-    <h2>Per day</h2>${table(fr.perDay)}
-    <h2>Ratings</h2>${table(a.ratingDistribution)}
-    <h2>Categories</h2>${table(a.categoryDistribution)}`);
+    <p><b>First / last feedback:</b> ${esc(toSeconds(fr.firstFeedbackAt))} / ${esc(toSeconds(fr.lastFeedbackAt))}</p>
+	<h2>Per day</h2>${table(fr.perDay, "Date", "Feedback Count")}
+	<h2>Ratings</h2>${table(a.ratingDistribution, "Rating", "Feedback Count")}
+	<h2>Feelings</h2>${table(a.categoryDistribution, "Feeling", "Feedback Count")}`);
 };
