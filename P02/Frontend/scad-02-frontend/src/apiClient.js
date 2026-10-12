@@ -1,13 +1,3 @@
-export class NotImplementedError extends Error {}
-
-// once a schema function exists. Until then the form is hardcoded here.
-const FALLBACK_SCHEMA = [
-	{name: "name", label: "Name", type: "text", required: true},
-	{name: "feeling", label: "Feeling", type: "choice", options: ["Great", "Good", "Neutral", "Could be better", "Not good"], required: true},
-	{name: "rating", label: "Rating (1: worst day, 10: best day)", type: "choice", options: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"], required: true},
-	{name: "question", label: "What would make your day better?", type: "textarea", required: true},
-];
-
 export async function getSchema(env, ctx) {
 	try {
 		const cache = caches.default;
@@ -32,7 +22,7 @@ export async function getSchema(env, ctx) {
 export async function submitFeedback(data, env) {
 	const res = await fetch(env.SUBMIT_URL, {
 		method: "POST",
-		headers: {"content-type": "application/json"/*, "X-Internal-Key": env.INTERNAL_KEY*/},
+		headers: {"content-type": "application/json"},
 		body: JSON.stringify({answers: data}),
 	});
 	const out = await res.json().catch(() => ({}));
