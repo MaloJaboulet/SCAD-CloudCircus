@@ -1,17 +1,27 @@
 from collections import Counter
 from datetime import datetime, timezone
+import hmac
+import os
 
 import functions_framework
 from flask import jsonify
 from google.cloud import firestore
 
 db = firestore.Client()
+API_KEY_ENV_VAR = "ANALYTICS_API_KEY"
 
 @functions_framework.http
 def hello_http(request):
     """Return aggregate statistics for the feedback documents."""
     if request.method != "GET":
         return jsonify({"error": "Only GET requests are supported"}), 405
+
+    expected_key = os.environ.get(API_KEY_ENV_VAR)
+    provided_key = request.headers.get("X-API-Key")
+    if not expected_key or not provided_key or not hmac.compare_digest(
+        provided_key, expected_key
+    ):
+        return jsonify({"error": "A valid API key is required"}), 401
 
     feedbacks = [doc.to_dict() for doc in db.collection("feedback").stream()]
     word_counts = []
@@ -22,18 +32,20 @@ def hello_http(request):
     timestamps = []
 
     for feedback in feedbacks:
-        message = feedback.get("message")
+        answers = feedback.get("answers") or {}
+
+        message = answers.get("question")
         if isinstance(message, str):
             word_counts.append(len(message.split()))
             message_lengths.append(len(message))
 
-        rating = feedback.get("rating")
+        rating = answers.get("rating")
         try:
             ratings.append(float(rating))
         except (TypeError, ValueError):
             pass
 
-        category = feedback.get("category")
+        category = answers.get("feeling")
         if isinstance(category, str) and category:
             categories[category] += 1
 
