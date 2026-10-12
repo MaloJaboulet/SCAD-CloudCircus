@@ -33,9 +33,8 @@ function renderField(f) {
 async function showForm() {
 	const schema = await getSchema();
 	return page("Feedback", `
-    <h1>Feedback</h1>
-    <!-- TODO: re-enable once list/analytics and admin auth exist
-    <nav><a href="/feedback">All feedback</a><a href="/analytics">Analytics</a></nav> -->
+    <h1>How was your day?</h1>
+    <nav><a href="/feedback">All feedback</a><a href="/analytics">Analytics</a></nav>
     <form method="POST" action="/">${schema.map(renderField).join("")}
     <button type="submit">Send feedback</button></form>`);
 }
@@ -63,14 +62,18 @@ async function showFeedback(env) {
 
 async function showAnalytics(env) {
 	const a = await getAnalytics(env);
-	const table = (obj) => `<table>${Object.entries(obj).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("")}</table>`;
+	const fr = a.feedbackFrequency || {};
+	const table = (obj) => `<table>${Object.entries(obj || {}).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("")}</table>`;
 	return page("Analytics", `<h1>Analytics</h1><nav><a href="/">Form</a><a href="/feedback">All feedback</a></nav>
-    <p><b>Total feedback:</b> ${esc(a.totalFeedback)}</p>
-    <p><b>Average words per feedback:</b> ${esc(a.avgWordsPerFeedback)}</p>
-    <p><b>Average rating:</b> ${esc(a.avgRating)}</p>
-    <h2>Per day</h2>${table(a.feedbackPerDay)}
+    <p><b>Total feedback:</b> ${esc(a.feedbackCount)}</p>
+    <p><b>Average words per feedback:</b> ${esc(a.averageWordsPerFeedback)}</p>
+    <p><b>Average characters per feedback:</b> ${esc(a.averageMessageCharacters)}</p>
+    <p><b>Average rating:</b> ${esc(a.averageRating)}</p>
+    <p><b>Average per day:</b> ${esc(fr.averagePerDay)}</p>
+    <p><b>First / last feedback:</b> ${esc(fr.firstFeedbackAt)} / ${esc(fr.lastFeedbackAt)}</p>
+    <h2>Per day</h2>${table(fr.perDay)}
     <h2>Ratings</h2>${table(a.ratingDistribution)}
-    <h2>Categories</h2>${table(a.feedbackPerCategory)}`);
+    <h2>Categories</h2>${table(a.categoryDistribution)}`);
 }
 
 export default {

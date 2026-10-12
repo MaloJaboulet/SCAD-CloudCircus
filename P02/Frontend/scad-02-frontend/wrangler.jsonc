@@ -28,7 +28,10 @@
 	 * Note: Use secrets to store sensitive data.
 	 * https://developers.cloudflare.com/workers/configuration/secrets/
 	 */
-	"vars": {  "SUBMIT_URL": "https://europe-west6-scad-p02-backend.cloudfunctions.net/feedback-submit" }
+	"vars": {
+		"SUBMIT_URL": "https://europe-west6-scad-p02-backend.cloudfunctions.net/feedback-submit",
+		"ANALYTICS_URL": "https://scad-p02-analytics-13072228040.europe-west1.run.app/"
+	}
 	/**
 	 * Static Assets
 	 * https://developers.cloudflare.com/workers/static-assets/binding/
