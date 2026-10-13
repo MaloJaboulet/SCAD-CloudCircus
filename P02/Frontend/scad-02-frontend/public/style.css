@@ -1,0 +1,44 @@
+body {
+	font-family: system-ui, sans-serif;
+	max-width: 720px;
+	margin: 2rem auto;
+	padding: 0 1rem;
+	line-height: 1.5
+}
+
+label {
+	display: block;
+	margin-top: 1rem;
+	font-weight: 600
+}
+
+input[type=text], input[type=password], textarea, select {
+	width: 100%;
+	padding: .5rem;
+	box-sizing: border-box
+}
+
+button {
+	margin-top: 1.5rem;
+	padding: .6rem 1.2rem
+}
+
+table {
+	border-collapse: collapse;
+	width: 100%
+}
+
+td, th {
+	border: 1px solid #ccc;
+	padding: .4rem;
+	text-align: left;
+	vertical-align: top
+}
+
+nav a {
+	margin-right: 1rem
+}
+
+.error {
+	color: #b00
+}

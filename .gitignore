@@ -149,3 +149,5 @@ vite.config.ts.timestamp-*
 #Python
 __pycache__/
 .venv/
+# vars file for local development
+.dev.vars
