@@ -20,7 +20,7 @@ easier to understand and change.
 | `addFeedback`  | `POST` | Java 25     |Checks and saves a new answer.                          |
 | `listFeedback` | `GET`  | Java 25     |Shows the saved answers to an administrator.            |
 | `analytics`    | `GET`  | Python 3.14 |Shows statistics about the answers.                     |
-| `TODO`         | `GET`  | JavaScript  | add name and description of frontend function          |
+| `fetch`        | `GET`, `POST`  | JavaScript  | Frontend entry function. Renders the form (`GET /`), forwards submissions (`POST /`) and serves the admin pages `/feedback` and `/analytics` behind a login.          |
 
 ```mermaid
 architecture-beta
@@ -52,13 +52,6 @@ architecture-beta
 
     user:L --> R:frontend
  ```
-| Function       | Method        | What it does                                                                                                                                                 |
-|----------------|---------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `getSchema`    | `GET`         | Sends the title and fields of the form to the frontend.                                                                                                      |
-| `addFeedback`  | `POST`        | Checks and saves a new answer.                                                                                                                               |
-| `listFeedback` | `GET`         | Shows the saved answers to an administrator.                                                                                                                 |
-| `analytics`    | `GET`         | Shows statistics about the answers.                                                                                                                          |
-| `fetch`        | `GET`, `POST` | Frontend entry function. Renders the form (`GET /`), forwards submissions (`POST /`) and serves the admin pages `/feedback` and `/analytics` behind a login. |
 
 The Cloudflare Worker is the part that users see. Google Cloud Functions are
 the backend, and Firestore is the database. We chose this cross-cloud setup
@@ -104,11 +97,14 @@ number of feedbacks per day.
 
 ## 4. Security
 
+### Backend
 The `listFeedback` and `analytics` functions are protected with a password. The schema provider The password is
 sent in the `X-Password` header or the `X-API-Key` header respectively. These credentials are stored in environment variables of the Cloudflare worker.
 The frontend does not get any Google or Firestore credentials. Only the backend is allowed to access the database.
 
 The backend uses CORS to limit which frontend URL is allowed to call the functions.
+
+### Frontend
 The links to the `All Feedback` and `Analytics` pages are visible on the form, but the
 pages themselves are protected by a login form. Only people who know the username and
 password (admins) can open them. The Worker uses no session or cookie and sends these
@@ -131,6 +127,20 @@ The following commands can be used to deploy the frontend:
 
 - For local testing, run `npm run dev` in the `Frontend/scad_P02_Frontend` folder.
 - For deployment, run `npm run deploy` in the same folder.
+
+### Analytics
+
+The analytics function requires the environment variable `ANALYTICS_API_KEY` to be set.
+For local testing ensure that the depencies in requirements.txt are installed.
+To deploy the function to Google Cloud install `gcloud` and create a project called `scad-p02-analytics` in the Cloud Console.
+
+- For local testing, run `functions-framework --target=hello_http` in the `analytics` folder.
+- For deployment, run `gcloud run deploy scad-p02-analytics --source . --function hello_http --base-image python314 --region europe-west6 --allow-unauthenticated` in the same folder.
+
+Or use the provided justfile to shorten these commands:
+- `just run`
+- `just deploy`
+
 
 ## 6. Reliability
 
@@ -220,8 +230,8 @@ we can change it exactly to fit our own needs.
 ### Frontend
 
 * `Frontend/scad_P02_Frontend` contains the Cloudflare Worker frontend.
-* `src/index.js` contains the main code for the frontend.
-* `src/apiClient.js` contains the code for calling the backend functions.
-* `src/templates.js` contains the HTML templates for the form and administration pages.
-* `public/style.css` contains the CSS for the frontend, served as a static asset.
-* `wrangler.jsonc` contains the configuration for the Cloudflare Worker.
+    * `src/index.js` contains the main code for the frontend.
+    * `src/apiClient.js` contains the code for calling the backend functions.
+    * `src/templates.js` contains the HTML templates for the form and administration pages.
+    * `public/style.css` contains the CSS for the frontend, served as a static asset.
+    * `wrangler.jsonc` contains the configuration for the Cloudflare Worker.
