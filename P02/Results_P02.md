@@ -22,37 +22,6 @@ easier to understand and change.
 | `analytics`    | `GET`  | Python 3.14 |Shows statistics about the answers.                     |
 | `fetch`        | `GET`, `POST`  | JavaScript  | Frontend entry function. Renders the form (`GET /`), forwards submissions (`POST /`) and serves the admin pages `/feedback` and `/analytics` behind a login.          |
 
-```mermaid
-architecture-beta
-    group googleCloud(cloud)[Google Cloud]
-    group cloudflare(cloud)[Cloudflare]
-
-    service db(database)[Firestore] in googleCloud
-    service analytics(server)[Analytics function] in googleCloud
-    service submit(server)[Submission function] in googleCloud
-    service schema(server)[Schema provider function] in googleCloud
-    service list(server)[List function] in googleCloud
-
-    service frontend(server)[Frontend function] in cloudflare
-
-    service user(internet)[User]
-
-    align column analytics list schema submit
-    align row db frontend user
-
-    db:R -- L:analytics
-    db:R -- L:list
-    db:R -- L:schema
-    db:R -- L:submit
-
-    frontend:L --> R:submit
-    frontend:L --> R:list
-    frontend:L --> R:analytics
-    frontend:L --> R:schema
-
-    user:L --> R:frontend
- ```
-
 The Cloudflare Worker is the part that users see. Google Cloud Functions are
 the backend, and Firestore is the database. We chose this cross-cloud setup
 because Cloudflare is good for serving a fast frontend, while Google provides
