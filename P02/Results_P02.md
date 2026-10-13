@@ -11,6 +11,8 @@ Google Firestore database.
 ## 2. How the application works
 
 The application is split into different cloud functions which are written in three different programming languages.
+The application is split into five different cloud functions. This makes each part
+easier to understand and change.
 
 | Function       | Method | Language    | Description                                            |
 |----------------|--------|-------------|--------------------------------------------------------|
@@ -50,6 +52,13 @@ architecture-beta
 
     user:L --> R:frontend
  ```
+| Function       | Method        | What it does                                                                                                                                                 |
+|----------------|---------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `getSchema`    | `GET`         | Sends the title and fields of the form to the frontend.                                                                                                      |
+| `addFeedback`  | `POST`        | Checks and saves a new answer.                                                                                                                               |
+| `listFeedback` | `GET`         | Shows the saved answers to an administrator.                                                                                                                 |
+| `analytics`    | `GET`         | Shows statistics about the answers.                                                                                                                          |
+| `fetch`        | `GET`, `POST` | Frontend entry function. Renders the form (`GET /`), forwards submissions (`POST /`) and serves the admin pages `/feedback` and `/analytics` behind a login. |
 
 The Cloudflare Worker is the part that users see. Google Cloud Functions are
 the backend, and Firestore is the database. We chose this cross-cloud setup
@@ -100,17 +109,34 @@ sent in the `X-Password` header or the `X-API-Key` header respectively. These cr
 The frontend does not get any Google or Firestore credentials. Only the backend is allowed to access the database.
 
 The backend uses CORS to limit which frontend URL is allowed to call the functions.
+The links to the `All Feedback` and `Analytics` pages are visible on the form, but the
+pages themselves are protected by a login form. Only people who know the username and
+password (admins) can open them. The Worker uses no session or cookie and sends these
+pages with `Cache-Control: no-store`, so the credentials are asked for again on every
+visit and are not stored in the browser. The login is only safe over HTTPS (given on
+workers.dev). However, there is no protection against a brute-force attack, and there is
+no logout. For a real deployment, we would need to add more security measures.
+
 ## 5. Deployment
 
-The following commands can be used to deploy the backend.
+### Frontend
 
-`TODO`
+The Worker is configured in `wrangler.jsonc` (`vars`: `SUBMIT_URL`, `ANALYTICS_URL`, `SCHEMA_URL`, `LIST_FEEDBACK_URL`,
+plus
+`assets.directory = ./public`), while the secrets `INTERNAL_KEY`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`,
+`ANALYTICS_API_KEY` and `LIST_PASSWORD` are set in the Cloudflare dashboard, and for
+local runs they go in `.dev.vars`, which is git-ignored.
+
+The following commands can be used to deploy the frontend:
+
+- For local testing, run `npm run dev` in the `Frontend/scad_P02_Frontend` folder.
+- For deployment, run `npm run deploy` in the same folder.
 
 ## 6. Reliability
 
 Our extra goal was to make the application more reliable. The frontend and
-backend are on two different cloud providers. If the Google function has a
-problem, the Cloudflare frontend can still be loaded. Also, the feedback is
+backend are on two different cloud providers. If the Google function has a problem, the Cloudflare Worker itself stays
+available and shows an error page instead of crashing. The feedback is
 saved in Firestore instead of being kept only in the memory of a function.
 
 The functions are separate as well. For example, a problem with the analytics
@@ -118,7 +144,14 @@ function won't stop users from submitting feedback. The backend checks
 the answers itself and uses its own timestamp, so users cannot bypass the
 validation by changing the webpage.
 
-This design also has disadvantages. It is more complicated to deploy, and
+The frontend worker catches all errors itself and shows a generic error page instead of
+crashing: `"Could not store feedback"` if the backend rejects or loses a
+submission, and `"Service temporarily unavailable"` for any other failure.
+Details only go to the logs, so no internal information is shown to visitors.
+Each page is handled independently, so a failing analytics call does not affect
+the form or submissions.
+
+The design with the separated functions also has disadvantages. It is more complicated to deploy, and
 there are more network connections and cloud services to configure. The
 application still depends on both Cloudflare and Google Cloud, so it is not
 perfectly reliable.
@@ -176,8 +209,19 @@ we can change it exactly to fit our own needs.
 
 ## 9. Files in this folder
 
+### Backend
+
 * `Backend/Scad_P02_Backend` contains the Java backend.
     * `src/main/java/.../function` contains the cloud function entry points.
     * `src/main/java/.../schema` contains the form schema and validation.
     * `src/main/java/.../repository` contains the Firestore code.
 * `analytics` contains the Python feedback analysis function.
+
+### Frontend
+
+* `Frontend/scad_P02_Frontend` contains the Cloudflare Worker frontend.
+* `src/index.js` contains the main code for the frontend.
+* `src/apiClient.js` contains the code for calling the backend functions.
+* `src/templates.js` contains the HTML templates for the form and administration pages.
+* `public/style.css` contains the CSS for the frontend, served as a static asset.
+* `wrangler.jsonc` contains the configuration for the Cloudflare Worker.
