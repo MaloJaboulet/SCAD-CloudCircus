@@ -6,7 +6,7 @@ We made a feedback form that runs in the cloud. The frontend is a Cloudflare
 Worker. It talks to Google Cloud Functions, and the answers are saved in a
 Google Firestore database.
 
-**Live demo:** [Feedback form](REPLACE_WITH_CLOUDFLARE_WORKER_URL)
+**Live demo:** [Feedback form](https://scad-02-frontend.martiel3.workers.dev/)
 
 ## 2. How the application works
 
