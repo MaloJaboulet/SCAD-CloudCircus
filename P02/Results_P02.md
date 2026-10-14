@@ -108,17 +108,22 @@ The backend functions require the environment variable `LIST_PASSWORD` to be set
 
 - For deployment be in the `Backend/scad_P02_Backend` folder. Then run
   `gcloud functions deploy getSchema --gen2 --runtime=java25 --region=europe-west6 --project=scad-p02-backend --source=. --entry-point=ch.zhaw.scad.function.GetSchemaFunction --trigger-http --allow-unauthenticated`
-  to deploy the `getSchema` function. Repeat the command for the other functions, changing the function name and entry point
-  to `addFeedback` / `ch.zhaw.scad.function.AddFeedbackFunction` and `listFeedback` / `ch.zhaw.scad.function.ListFeedbackFunction`.
+  to deploy the `getSchema` function. Repeat the command for the other functions, changing the function name and entry
+  point
+  to `addFeedback` / `ch.zhaw.scad.function.AddFeedbackFunction` and `listFeedback` /
+  `ch.zhaw.scad.function.ListFeedbackFunction`.
 
 ### Analytics
 
 The analytics function requires the environment variable `ANALYTICS_API_KEY` to be set.
 For local testing ensure that the depencies in requirements.txt are installed.
-To deploy the function to Google Cloud install `gcloud` and create a project called `scad-p02-analytics` in the Cloud Console.
+To deploy the function to Google Cloud install `gcloud` and create a project called `scad-p02-analytics` in the Cloud
+Console.
 
 - For local testing, run `functions-framework --target=hello_http` in the `analytics` folder.
-- For deployment, run `gcloud run deploy scad-p02-analytics --source . --function hello_http --base-image python314 --region europe-west6 --allow-unauthenticated` in the same folder.
+- For deployment, run
+  `gcloud run deploy scad-p02-analytics --source . --function hello_http --base-image python314 --region europe-west6 --allow-unauthenticated`
+  in the same folder.
 
 Or use the provided justfile to shorten these commands:
 
@@ -202,4 +207,9 @@ probably be easier and safer. The biggest advantage of our application is that
 we can change it exactly to fit our own needs.
 
 ## 9. AI declaration
+
+| AI tool             | Purpose        | Application Area                                     |
+|---------------------|----------------|------------------------------------------------------|
+| Claude (Sonnet 5.5) | Code Structure | Structure the code and debug errors.                 |
+| ChatGPT             | Documentation  | Check the text for spelling errors and correct them. |
 
