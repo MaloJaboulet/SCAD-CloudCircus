@@ -69,7 +69,7 @@ public class ListFeedbackFunction implements HttpFunction {
     private static boolean isAuthorized(HttpRequest request) {
         String expected = System.getenv("LIST_PASSWORD");
         if (expected == null || expected.isEmpty()) {
-            return true; // protection not configured
+            return false;
         }
         String given = request.getFirstHeader("X-Password")
                 .or(() -> request.getFirstQueryParameter("password"))
