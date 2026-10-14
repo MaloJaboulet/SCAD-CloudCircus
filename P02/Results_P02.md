@@ -115,13 +115,10 @@ The backend functions require the environment variable `LIST_PASSWORD` to be set
 
 The analytics function requires the environment variable `ANALYTICS_API_KEY` to be set.
 For local testing ensure that the depencies in requirements.txt are installed.
-To deploy the function to Google Cloud install `gcloud` and create a project called `scad-p02-analytics` in the Cloud
-Console.
+To deploy the function to Google Cloud install `gcloud` and create a project called `scad-p02-analytics` in the Cloud Console.
 
 - For local testing, run `functions-framework --target=hello_http` in the `analytics` folder.
-- For deployment, run
-  `gcloud run deploy scad-p02-analytics --source . --function hello_http --base-image python314 --region europe-west6 --allow-unauthenticated`
-  in the same folder.
+- For deployment, run `gcloud run deploy scad-p02-analytics --source . --function hello_http --base-image python314 --region europe-west6 --allow-unauthenticated` in the same folder.
 
 Or use the provided justfile to shorten these commands:
 
@@ -203,3 +200,6 @@ Because of this, our application is useful for a small private project and for
 learning. For a large public survey, Google Forms or Microsoft Forms would
 probably be easier and safer. The biggest advantage of our application is that
 we can change it exactly to fit our own needs.
+
+## 9. AI declaration
+
