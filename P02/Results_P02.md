@@ -145,9 +145,11 @@ validation by changing the webpage.
 The frontend worker catches all errors itself and shows a generic error page instead of
 crashing: `"Could not store feedback"` if the backend rejects or loses a
 submission, and `"Service temporarily unavailable"` for any other failure.
-Details only go to the logs, so no internal information is shown to visitors.
-Each page is handled independently, so a failing analytics call does not affect
-the form or submissions.
+The worker also retries transient network and server-side failures with
+exponential backoff before giving up, which makes brief outages and rate limits
+less visible to users. Details only go to the logs, so no internal information is
+shown to visitors. Each page is handled independently, so a failing analytics call
+does not affect the form or submissions.
 
 The design with the separated functions also has disadvantages. It is more complicated to deploy, and
 there are more network connections and cloud services to configure. The
