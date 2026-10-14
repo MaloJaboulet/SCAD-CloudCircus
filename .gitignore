@@ -146,6 +146,10 @@ vite.config.ts.timestamp-*
 .vscode
 .wrangler
 
+#Python
+__pycache__/
+.venv/
+
 ### Maven
 target/
 !.mvn/wrapper/maven-wrapper.jar
@@ -161,5 +165,6 @@ target/
 *.iws
 *.iml
 *.ipr
+
 # vars file for local development
 .dev.vars

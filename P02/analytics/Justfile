@@ -1,0 +1,4 @@
+deploy:
+  gcloud run deploy scad-p02-analytics --source . --function hello_http --base-image python314 --region europe-west6 --allow-unauthenticated
+run:
+  functions-framework --target=hello_http
