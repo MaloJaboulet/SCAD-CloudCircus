@@ -7,7 +7,7 @@
  *                              and HTTP 400 if the JSON is invalid or text is not a string.
  */
 export default {
-	async fetch(request, env, ctx) {
+	async fetch(request) {
 		let data;
 
 		try {
