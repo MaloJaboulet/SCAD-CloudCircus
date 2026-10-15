@@ -1,11 +1,7 @@
-/**
- * Accepts a JSON request containing a text string and validates it.
- * An empty string is treated as a prewarming request.
- *
- * @param {Request} request - HTTP request containing a JSON body with a "text" field.
- * @returns {Promise<Response>} Returns HTTP 200 for prewarming or valid text,
- *                              and HTTP 400 if the JSON is invalid or text is not a string.
- */
+function removeHtmlTags(text) {
+	return text.replace(/<[^>]*>/g, "");
+}
+
 export default {
 	async fetch(request) {
 		let data;
@@ -26,6 +22,22 @@ export default {
 		if (typeof data.text !== "string") {
 			return Response.json(
 				{error: "Text must be a string"},
+				{status: 400}
+			);
+		}
+
+		data.text = removeHtmlTags(data.text);
+
+		if (data.text.trim() === "") {
+			return Response.json(
+				{error: "Text must not contain only whitespace"},
+				{status: 400}
+			);
+		}
+
+		if (data.text.length > 10000) {
+			return Response.json(
+				{error: "Text is too long"},
 				{status: 400}
 			);
 		}
