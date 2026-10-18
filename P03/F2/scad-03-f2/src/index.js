@@ -11,7 +11,7 @@ export default {
 			);
 		}
 
-		if (data.text === "") {
+		if (data.text.trim() === "") {
 			return new Response(null, {status: 200});
 		}
 
