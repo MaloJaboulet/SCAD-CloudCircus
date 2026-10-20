@@ -1,6 +1,6 @@
 /**
- * Take JSON payload with a text field and return the most common word in the text.
- * If two or more words are tied for the most common, return all of them.
+ * Replace letter with corresponding number in the text.
+ * The function should return the modified text.
  */
 export default {
 	async fetch(request, env, ctx) {
@@ -19,31 +19,30 @@ export default {
 			return new Response(null, {status: 200});
 		}
 
-		const words = new Map();
-		const dataSplitInWords = data.text.split(/\s+/);
-
-		for (const word of dataSplitInWords) {
-			if (words.has(word)) {
-				words.set(word, words.get(word) + 1);
-			} else {
-				words.set(word, 1);
+		const letterToNumber = (char) => {
+			const lowerChar = char.toLowerCase();
+			switch (lowerChar) {
+				case "a":
+					return "4";
+				case "b":
+					return "8";
+				case "e":
+					return "3";
+				case "g":
+					return "9";
+				case "i":
+					return "1";
+				case "o":
+					return "0";
 			}
+
+			return char;
 		}
 
-		let mostCommonWords = [];
-		let mostCommonWordCount = 0;
-		for (const [word, count] of words) {
-			if (count > mostCommonWordCount) {
-				mostCommonWords = [word];
-				mostCommonWordCount = count;
-			} else if (count === mostCommonWordCount) {
-				mostCommonWords.push(word);
-			}
-		}
+		const modifiedText = data.text.split("").map(letterToNumber).join("");
 
 		return Response.json({
-			text: data.text,
-			mostCommonWord: mostCommonWords,
+			text: modifiedText
 		});
 	},
 };
