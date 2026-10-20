@@ -1,5 +1,5 @@
 {
-  "name": "workflow-engine",
+  "name": "scad-p03-workflow-engine",
   "version": "0.0.0",
   "private": true,
   "scripts": {

@@ -4,7 +4,7 @@
  */
 {
 	"$schema": "node_modules/wrangler/config-schema.json",
-	"name": "workflow-engine",
+	"name": "scad-p03-workflow-engine",
 	"main": "src/index.js",
 	"compatibility_date": "2026-10-06",
 	"observability": {
