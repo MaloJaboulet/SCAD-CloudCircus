@@ -1,17 +1,16 @@
-const workflowUrl = "https://example.com/workflow";
+const workflowUrl = "https://scad-p03-workflow-engine.widmele2.workers.dev/";
 const textPayload = "Text payload";
 
 const workflow = {
-	order: ["f0", "f1", "f2", "f3", "f4", "f5"],
+	order: ["f0", "f1", "f2", "f3", "f4"],
 	functions: {
-		f0: "https://example.com/f0",
-		f1: "https://example.com/f1",
-        f2: "https://example.com/f2",
-        f3: "https://example.com/f3",
-        f4: "https://example.com/f4",
-        f5: "https://example.com/f5"
+		f0: "https://scad-03-f0.martiel3.workers.dev/",
+		f1: "https://scad-03-f1.martiel3.workers.dev/",
+        f2: "https://scad-03-f2.martiel3.workers.dev/",
+        f3: "https://scad-p03-f3.jaboumal.workers.dev/",
+        f4: "https://scad-p03-f4.jaboumal.workers.dev/"
 	},
-	prewarm: "horizon",
+	prewarm: false, // options: false | "all" | "horizon"
 	payload: textPayload
 };
 
