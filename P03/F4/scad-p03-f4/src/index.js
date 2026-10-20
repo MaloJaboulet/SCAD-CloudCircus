@@ -1,5 +1,5 @@
 /**
- * Counts the number of words in each sentence of a given text.
+ * Flip the letters in a string upside down. For example, "hello" becomes "ɥǝʃʃo".
  */
 export default {
 	async fetch(request, env, ctx) {
@@ -18,18 +18,44 @@ export default {
 			return new Response(null, {status: 200});
 		}
 
-		const dataSplitInSentences = data.text
-			.split(/[.!?]+/)
-			.map((sentence) => sentence.trim())
-			.filter(Boolean);
+		const upsideDownMap = {
+			a: "ɐ",
+			b: "q",
+			c: "ɔ",
+			d: "p",
+			e: "ǝ",
+			f: "ɟ",
+			g: "ƃ",
+			h: "ɥ",
+			i: "ᴉ",
+			j: "ɾ",
+			k: "ʞ",
+			l: "l",
+			m: "ɯ",
+			n: "u",
+			o: "o",
+			p: "d",
+			q: "b",
+			r: "ɹ",
+			s: "s",
+			t: "ʇ",
+			u: "n",
+			v: "ʌ",
+			w: "ʍ",
+			x: "x",
+			y: "ʎ",
+			z: "z",
+		};
 
-		const numberOfWordsPerSentence = dataSplitInSentences.map(
-			(sentence) => sentence.split(/\s+/).length
-		);
+		const flippedText = data.text
+			.split("")
+			.reverse()
+			.map((char) => upsideDownMap[char.toLowerCase()] || char)
+			.join("");
 
 		return Response.json({
-			text: data.text,
-			numberOfWordsPerSentence: numberOfWordsPerSentence,
+			text: flippedText
 		});
+
 	},
 };
