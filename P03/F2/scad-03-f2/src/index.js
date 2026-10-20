@@ -11,16 +11,14 @@ export default {
 			);
 		}
 
-		if (data.text.trim() === "") {
+		if (data.text === "") {
 			return new Response(null, {status: 200});
 		}
 
-		const words = data.text.trim().split(/\s+/);
-		const wordCount = words.length;
+		data.text = data.text.toUpperCase();
 
 		return Response.json({
 			text: data.text,
-			wordCount: wordCount
 		});
 	},
 };
