@@ -60,19 +60,13 @@ function parseRequest(body) {
 	};
 }
 
-function serializePayload(payload) {
-	if (payload === undefined || payload === null) return "";
-	return typeof payload === "string" ? payload : JSON.stringify(payload);
-}
-
 async function readOutput(response) {
 	const raw = await response.text();
-	if (!raw) return { raw, value: null };
-
+	if (!raw) return null;
 	try {
-		return { raw, value: JSON.parse(raw) };
+		return JSON.parse(raw);
 	} catch {
-		return { raw, value: raw };
+		return raw;
 	}
 }
 
@@ -82,7 +76,11 @@ async function prewarmFunctions(order, endpoints) {
 
 async function prewarmFunction(functionName, endpoint) {
 	try {
-		const response = await fetch(endpoint);
+		const response = await fetch(endpoint, {
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({"text": ""}),
+		});
 		if (!response.ok) {
 			throw new Error(`HTTP ${response.status}.`);
 		}
@@ -101,7 +99,7 @@ async function invokeFunction(functionName, endpoint, payload) {
 		const response = await fetch(endpoint, {
 			method: "POST",
 			headers: { "content-type": "application/json" },
-			body: serializePayload(payload),
+			body: JSON.stringify({"text": payload}),
 		});
 
 		const output = await readOutput(response);
@@ -139,12 +137,12 @@ async function runWorkflow(event) {
 			: null;
 
 		try {
-			const result = await invokeFunction(functionName, event.functions[functionName], payload);
+			const executionResult = await invokeFunction(functionName, event.functions[functionName], payload);
 			stats.push({
 				function: functionName,
-				durationMs: result.durationMs,
+				durationMs: executionResult.durationMs,
 			});
-			payload = result.output.value;
+			payload = executionResult.output.text;
 
 			if (nextPrewarm) {
 				await nextPrewarm;
