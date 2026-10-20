@@ -18,8 +18,7 @@ export default {
 		data.text = data.text.toLowerCase();
 
 		return Response.json({
-			text: data.text,
-			valid: true
+			text: data.text
 		});
 	},
 };
