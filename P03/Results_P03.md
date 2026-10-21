@@ -1,5 +1,13 @@
 # P03 - Flow of Functions
 
+### Function Overview
+- F0: removes HTML tags and checks if the input is not empty or longer than 10000 characters
+- F1: converts input to lowercase
+- F2: converts input to uppercase
+- F3: replaces letters with numbers (e.g Hello -> H3ll0)
+- F4: flips the input upside down (hello -> ollǝɥ)
+- F5: orders the input words alphabetically
+
 ### Methodology
 All measurements were run with same payload:
 `"Far far away, behind the word mountains, far from the countries Vokalia and Consonantia, there live the blind texts. Separated they live in Bookmarksgrove right at the coast of the Semantics, a large language ocean. A small river named Duden flows by their place and supplies it with the necessary regelialia. It is a paradisematic country, in which roasted parts of sentences fly into your mouth. Even the all-powerful Pointing has no control about the blind texts it is an almost unorthographic life."`
@@ -47,6 +55,16 @@ From the data it is clearly visible that prewarming drastically reduced the late
 compared to no prewarming. The difference between horizon based prewarming and prewarming all was mainly due
 to the fact, that the first function was not prewarmed in horizon based prewarming. After the initial function
 completed the latency was similar between the two methods.
+
+### Is prewarming more helpful with longer sequences?
+Prewarming makes sense when the function runtime is very short. If the sequence consists of many short functions then
+horizon-based prewarming makes sense. Prewarming all functions beforehand could result in functions sitting idle and shutting
+down again before processing data. If the functions run for a longer time, the cold start effect becomes a small fraction of the
+total execution time, making prewarming less helpful. 
+
+### Did our workflow manager function time out?
+Yes, when we tried to execute more than 50 functions we hit the maximum limit of subrequests that Cloudflare free tier allows.
+Therefore the limit is either 50 functions without prewarming or 25 functions with either form of prewarming.
 
 ### Function Link
 - Workflow Engine: `https://scad-p03-workflow-engine.widmele2.workers.dev/`
