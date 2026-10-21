@@ -9,7 +9,7 @@ The function order was: f0->f1->f2->f3->f4->f5
 All times are measured in miliseconds. The measurements were taken 10 minutes apart to allow coldstarts to happen.
 
 To run the test, enter the directory `workflow-engine/src` and start the test client using `node testClient.js`
-#### No prewarming
+#### Function runtimes using no prewarming
 |       | Run 1 | Run 2 | Run 3 |
 | ----- | ----- | ----- | ----- |
 | **f0**    | 69    | 44    | 68    |
@@ -20,7 +20,7 @@ To run the test, enter the directory `workflow-engine/src` and start the test cl
 | **f5**    | 55    | 33    | 43    |
 | **Total** | 348   | 223   | 234   |
 
-#### Horizon-based prewarming
+#### Function runtimes using horizon-based prewarming
 |       | Run 1 | Run 2 | Run 3 |
 | ----- | ----- | ----- | ----- |
 | **f0**    | 38    | 88    | 62    |
@@ -31,7 +31,7 @@ To run the test, enter the directory `workflow-engine/src` and start the test cl
 | **f5**    | 9     | 12    | 7     |
 | **Total** | 69    | 142   | 99    |
 
-#### Prewarming all
+#### Function runtimes when prewarming all
 |       | Run 1 | Run 2 | Run 3 |
 | ----- | ----- | ----- | ----- |
 | **f0**    | 6     | 7     | 6     |
