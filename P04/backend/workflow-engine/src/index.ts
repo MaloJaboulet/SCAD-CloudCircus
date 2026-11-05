@@ -3,6 +3,7 @@ import {
 	WorkflowEvent,
 	WorkflowStep,
 } from "cloudflare:workers";
+import type { WorkflowStepConfig } from "cloudflare:workers";
 
 /**
  * Welcome to Cloudflare Workers! This is your first Workflows application.
@@ -27,10 +28,12 @@ type Params = {
 	metadata: Record<string, string>;
 };
 
+type StepResult = Record<string, string | number | boolean | null>;
+
 const retry = {
 	retries: { limit: 3, delay: "5 seconds", backoff: "exponential" as const },
 	timeout: "2 minutes",
-};
+} satisfies WorkflowStepConfig;
 
 export class MyWorkflow extends WorkflowEntrypoint<Env, Params> {
 	async run(event: WorkflowEvent<Params>, step: WorkflowStep) {
@@ -41,7 +44,7 @@ export class MyWorkflow extends WorkflowEntrypoint<Env, Params> {
 				body: JSON.stringify(fileReceiver),
 			});
 			if (!res.ok) throw new Error(`File Receiver failed: ${res.status}`);
-			return await res.json();
+			return (await res.json()) as StepResult;
 		});
 
 		// Parser
@@ -58,7 +61,7 @@ export class MyWorkflow extends WorkflowEntrypoint<Env, Params> {
 				throw new Error(`Parser failed: ${res.status}`);
 			}
 
-			return await res.json();
+			return (await res.json()) as StepResult;
 		});
 
 		// Subsetter
@@ -75,7 +78,7 @@ export class MyWorkflow extends WorkflowEntrypoint<Env, Params> {
 				throw new Error(`Subsetter failed: ${res.status}`);
 			}
 
-			return await res.json();
+			return (await res.json()) as StepResult;
 		});
 
 		// Weather: external cloud function (e.g. Google Cloud), over HTTPS
@@ -89,7 +92,7 @@ export class MyWorkflow extends WorkflowEntrypoint<Env, Params> {
 				body: JSON.stringify(subset),
 			});
 			if (!res.ok) throw new Error(`Weather failed: ${res.status}`);
-			return await res.json();
+			return (await res.json()) as StepResult;
 		});
 
 		// Analyzer
