@@ -16,7 +16,8 @@ import {
 
 type Env = {
 	WORKFLOW: Workflow;
-	PA_FN: Fetcher;
+	PARSER: Fetcher;
+	SUBSETTER: Fetcher;
 	EXTERNAL_URL: string;
 	EXTERNAL_TOKEN: string;
 };
@@ -35,7 +36,7 @@ export class MyWorkflow extends WorkflowEntrypoint<Env, Params> {
 	async run(event: WorkflowEvent<Params>, step: WorkflowStep) {
 		// Receiver
 		const fileReceiver = await step.do("File Receiver", retry, async () => {
-			const res = await this.env.PA_FN.fetch("https://pa/run", {
+			const res = await this.env.PARSER.fetch("https://pa/run", {
 				method: "POST",
 				body: JSON.stringify(fileReceiver),
 			});
@@ -44,22 +45,36 @@ export class MyWorkflow extends WorkflowEntrypoint<Env, Params> {
 		});
 
 		// Parser
-		const pa = await step.do("PA (worker)", retry, async () => {
-			const res = await this.env.PA_FN.fetch("https://pa/run", {
+		const parsed = await step.do("Parser", retry, async () => {
+			const res = await this.env.PARSER.fetch("https://parser/run", {
 				method: "POST",
+				headers: {
+					"Content-Type": "application/json",
+				},
 				body: JSON.stringify(fileReceiver),
 			});
-			if (!res.ok) throw new Error(`PA failed: ${res.status}`);
+
+			if (!res.ok) {
+				throw new Error(`Parser failed: ${res.status}`);
+			}
+
 			return await res.json();
 		});
 
 		// Subsetter
-		const sub = await step.do("Subsetter", retry, async () => {
-			const res = await this.env.PA_FN.fetch("https://pa/run", {
+		const subset = await step.do("Subsetter", retry, async () => {
+			const res = await this.env.SUBSETTER.fetch("https://subsetter/run", {
 				method: "POST",
-				body: JSON.stringify(fileReceiver),
+				headers: {
+					"Content-Type": "application/json",
+				},
+				body: JSON.stringify(parsed),
 			});
-			if (!res.ok) throw new Error(`Subsetter failed: ${res.status}`);
+
+			if (!res.ok) {
+				throw new Error(`Subsetter failed: ${res.status}`);
+			}
+
 			return await res.json();
 		});
 
@@ -71,7 +86,7 @@ export class MyWorkflow extends WorkflowEntrypoint<Env, Params> {
 					Authorization: `Bearer ${this.env.EXTERNAL_TOKEN}`,
 					"Idempotency-Key": `${event.instanceId}-W`,
 				},
-				body: JSON.stringify(sub),
+				body: JSON.stringify(subset),
 			});
 			if (!res.ok) throw new Error(`Weather failed: ${res.status}`);
 			return await res.json();

@@ -45,5 +45,14 @@
 	 * Service Bindings (communicate between multiple Workers)
 	 * https://developers.cloudflare.com/workers/wrangler/configuration/#service-bindings
 	 */
-	// "services": [  {   "binding": "MY_SERVICE",   "service": "my-service"  } ]
+	"services": [
+		{
+			"binding": "PARSER",
+			"service": "scad-p04-gpx-parser"
+		},
+		{
+			"binding": "SUBSETTER",
+			"service": "scad-p04-gpx-subsetter"
+		}
+	]
 }
