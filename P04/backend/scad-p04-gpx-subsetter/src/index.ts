@@ -6,30 +6,14 @@ export interface WeatherCoordinate {
 	longitude: number;
 }
 
-function isCoordinate(value: unknown): value is [number, number] {
-	return Array.isArray(value)
-		&& value.length >= 2
-		&& typeof value[0] === 'number'
-		&& Number.isFinite(value[0])
-		&& typeof value[1] === 'number'
-		&& Number.isFinite(value[1])
-		&& value[0] >= -180
-		&& value[0] <= 180
-		&& value[1] >= -90
-		&& value[1] <= 90;
+interface GpxCoordinate {
+	lat: number;
+	long: number;
+	elevation: number;
 }
 
-function findCoordinates(value: unknown): [number, number][] {
-	if (isCoordinate(value)) return [value];
-	if (Array.isArray(value)) return value.flatMap(findCoordinates);
-	if (value === null || typeof value !== 'object') return [];
-
-	const object = value as Record<string, unknown>;
-	if ('coordinates' in object) return findCoordinates(object.coordinates);
-	if ('geoJson' in object) return findCoordinates(object.geoJson);
-	if ('features' in object) return findCoordinates(object.features);
-	if ('geometry' in object) return findCoordinates(object.geometry);
-	return [];
+interface GpxInput {
+	coordinates: GpxCoordinate[];
 }
 
 function deduplicate(points: WeatherCoordinate[]): WeatherCoordinate[] {
@@ -52,7 +36,10 @@ export function subsetCoordinates(input: unknown, limit = DEFAULT_LIMIT): Weathe
 	}
 
 	const points = deduplicate(
-		findCoordinates(input).map(([longitude, latitude]) => ({ latitude, longitude }))
+		(input as GpxInput).coordinates.map(({ lat, long }) => ({
+			latitude: lat,
+			longitude: long
+		}))
 	);
 	if (points.length <= limit) return points;
 	if (limit === 1) return [points[0]];
