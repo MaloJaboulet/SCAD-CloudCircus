@@ -9,5 +9,5 @@ Members: Elias Marti(martiel3), Malo Jaboulet(jaboumal), Leo Widmer (widmele2)
 | 01  | [Result P01](./P01/Results_P01.md) | finished |
 | 02  | [Result P02](./P02/Results_P02.md) | finished |
 | 03  | [Result P03](./P03/Results_P03.md) | finished |
-| 04  |                                    | not started |
+| 04  |                                    | in progress |
 | 05  |                                    | not started |
