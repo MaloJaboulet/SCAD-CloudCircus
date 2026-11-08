@@ -10,8 +10,14 @@ interface ParseRequest {
 	key?: unknown;
 }
 
-interface ValidatedParseRequest {
-	key: string;
+interface ParseInput {
+	key?: string;
+}
+
+interface Coordinate {
+	lat: number;
+	long: number;
+	elevation: number | null;
 }
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -27,7 +33,7 @@ function validateMethod(request: Request): Response | undefined {
 	}
 }
 
-async function parseRequestPayload(request: Request): Promise<ValidatedParseRequest | Response> {
+async function parseRequestPayload(request: Request): Promise<ParseInput | Response> {
 	try {
 		const payload: unknown = await request.json();
 		const key = payload && typeof payload === 'object' ? (payload as ParseRequest).key : undefined;
@@ -67,17 +73,58 @@ function isValidGpx(doc: Document): boolean {
 	return tracks > 0 || routes > 0 || waypoints > 0;
 }
 
-function validateCoordinates(coordinates: string | any[]) {
+
+function extractCoordinates(value: unknown): Coordinate[] {
+	if (!Array.isArray(value)) {
+		return [];
+	}
+
+	if (typeof value[0] === 'number' && typeof value[1] === 'number') {
+		return [{
+			lat: value[1],
+			long: value[0],
+			elevation: typeof value[2] === 'number' ? value[2] : null
+		}];
+	}
+
+	return value.flatMap(extractCoordinates);
+}
+
+function validateCoordinates(coordinates: Coordinate[]): Response | null {
 	for (let i = 0; i < coordinates.length; i++) {
 		const coordinate = coordinates[i];
-		if (typeof coordinate.lat !== "number" || coordinate.lat < -90 || coordinate.lat > 90) {
+		if (!Number.isFinite(coordinate.lat) || coordinate.lat < -90 || coordinate.lat > 90) {
 			return jsonResponse({ valid: false, error: `Entry ${i}: "lat" must be a number between -90 and 90.` }, 400);
 		}
-		if (typeof coordinate.lon !== "number" || coordinate.lon < -180 || coordinate.lon > 180) {
-			return jsonResponse({ valid: false, error: `Entry ${i}: "lon" must be a number between -180 and 180.` }, 400);
+		if (!Number.isFinite(coordinate.long) || coordinate.long < -180 || coordinate.long > 180) {
+			return jsonResponse({ valid: false, error: `Entry ${i}: "long" must be a number between -180 and 180.` }, 400);
+		}
+		if (coordinate.elevation !== null && !Number.isFinite(coordinate.elevation)) {
+			return jsonResponse({ valid: false, error: `Entry ${i}: "elevation" must be a number.` }, 400);
 		}
 	}
 	return null;
+}
+
+async function loadGpxText(input: ParseInput, env: Env): Promise<string | Response> {
+	const fileUrlResult = createFileUrl(input.key!, env.GPX_STORAGE_URL);
+	if (fileUrlResult instanceof Response) {
+		return fileUrlResult;
+	}
+
+	const fileResponse = await fetch(fileUrlResult, {
+		headers: { Authorization: `Bearer ${env.GPX_STORAGE_TOKEN}` }
+	});
+
+	if (fileResponse.status === 404) {
+		return jsonResponse({ error: 'The requested GPX file was not found.' }, 404);
+	}
+
+	if (!fileResponse.ok) {
+		return jsonResponse({ error: 'The GPX file could not be retrieved.' }, 502);
+	}
+
+	return fileResponse.text();
 }
 
 export default {
@@ -92,25 +139,13 @@ export default {
 			return payloadResult;
 		}
 
-		const fileUrlResult = createFileUrl(payloadResult.key, env.GPX_STORAGE_URL);
-		if (fileUrlResult instanceof Response) {
-			return fileUrlResult;
-		}
-
-		const fileResponse = await fetch(fileUrlResult, {
-			headers: { Authorization: `Bearer ${env.GPX_STORAGE_TOKEN}` }
-		});
-
-		if (fileResponse.status === 404) {
-			return jsonResponse({ error: 'The requested GPX file was not found.' }, 404);
-		}
-
-		if (!fileResponse.ok) {
-			return jsonResponse({ error: 'The GPX file could not be retrieved.' }, 502);
+		const xmlTextResult = await loadGpxText(payloadResult, env);
+		if (xmlTextResult instanceof Response) {
+			return xmlTextResult;
 		}
 
 		try {
-			const xmlText = await fileResponse.text();
+			const xmlText = xmlTextResult;
 
 			const parser = new DOMParser();
 			const doc = parser.parseFromString(xmlText, 'text/xml');
@@ -120,9 +155,9 @@ export default {
 			}
 
 			const geoJson = gpx(doc);
-			const coordinates = geoJson.features.map((feature: {
-				geometry: { coordinates: any; };
-			}) => feature.geometry?.coordinates ?? null);
+			const coordinates = geoJson.features.flatMap((feature: { geometry: { coordinates: unknown; }; }) =>
+				extractCoordinates(feature.geometry?.coordinates)
+			);
 
 			const validationError = validateCoordinates(coordinates);
 			if (validationError) {
