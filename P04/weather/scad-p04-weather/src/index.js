@@ -1,9 +1,10 @@
 /**
  * Weather function (Cloudflare Worker)
  *
- * Input:  POST / with a JSON array of coordinates
- *         [{"lat": 47.37, "lon": 8.54}, {"lat": 46.95, "lon": 7.44}]
- * Output: current weather + 3-day forecast per coordinate (via Open-Meteo)
+ * Input:  POST / with a JSON array of route points (time = local time)
+ *         [{"lat": 46.95, "lon": 7.44, "ele": 540, "time": "2026-11-09T10:00"}]
+ *         "ele" is optional and improves temperature in the mountains.
+ * Output: weather at the nearest full hour for every point (via Open-Meteo)
  *
  * R1 (limit awareness):
  *   - payload larger than MAX_PAYLOAD_MB -> 413
@@ -13,7 +14,20 @@
  */
 
 const OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast";
-const FORECAST_DAYS = 3;
+const HOURLY_FIELDS = [
+	"temperature_2m",
+	"precipitation",
+	"precipitation_probability",
+	"wind_speed_10m",
+	"wind_gusts_10m",
+	"weather_code",
+];
+// Range Open-Meteo accepts for start_date / end_date
+const MAX_PAST_DAYS = 90;
+const MAX_FUTURE_DAYS = 15;
+const TIME_FORMAT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
 
 // WMO weather codes used by Open-Meteo
 const WEATHER_CODES = {
@@ -54,7 +68,7 @@ export default {
 
 		if (request.method === "GET") {
 			return json({
-				usage: 'POST a JSON array like [{"lat": 47.37, "lon": 8.54}]',
+				usage: 'POST a JSON array like [{"lat": 46.95, "lon": 7.44, "ele": 540, "time": "2026-11-09T10:00"}]',
 				limit_check: config.limitCheck,
 				max_payload_mb: config.maxPayloadMb,
 				batch_size: config.batchSize,
@@ -81,33 +95,34 @@ export default {
 			return payloadTooLarge(actualSize, maxBytes);
 		}
 
-		let coordinates;
+		let points;
 		try {
-			coordinates = JSON.parse(body);
+			points = JSON.parse(body);
 		} catch {
 			return error(400, "Invalid JSON.");
 		}
 
-		const validationError = validate(coordinates);
+		const validationError = validate(points);
 		if (validationError) {
 			return error(400, validationError);
 		}
 
-		const batches = chunk(coordinates, config.batchSize);
+		const batches = chunk(points, config.batchSize);
 
 		// R1: predict the number of outgoing calls before starting
 		if (config.limitCheck && batches.length > config.maxSubrequests) {
-			const maxCoordinates = config.maxSubrequests * config.batchSize;
+			const maxPoints = config.maxSubrequests * config.batchSize;
 			return error(
 				413,
-				`Too many coordinates: ${coordinates.length} would need ${batches.length} API calls, ` +
-					`limit is ${config.maxSubrequests} calls (max ${maxCoordinates} coordinates).`,
+				`Too many points: ${points.length} would need ${batches.length} API calls, ` +
+					`limit is ${config.maxSubrequests} calls (max ${maxPoints} points).`,
 			);
 		}
 
 		try {
-			const results = (await Promise.all(batches.map(fetchBatch))).flat();
-			return json({ count: results.length, results });
+			const batchResults = await Promise.all(batches.map(fetchBatch));
+			const results = batchResults.flatMap((b) => b.results);
+			return json({ count: results.length, units: batchResults[0].units, results });
 		} catch (e) {
 			return error(502, `Weather API request failed: ${e.message}`);
 		}
@@ -125,38 +140,60 @@ function readConfig(env, url) {
 	};
 }
 
-function validate(coordinates) {
-	if (!Array.isArray(coordinates)) {
-		return 'Body must be a JSON array like [{"lat": 47.37, "lon": 8.54}].';
+function validate(points) {
+	if (!Array.isArray(points)) {
+		return 'Body must be a JSON array like [{"lat": 46.95, "lon": 7.44, "time": "2026-11-09T10:00"}].';
 	}
-	if (coordinates.length === 0) {
-		return "Coordinate list is empty.";
+	if (points.length === 0) {
+		return "Point list is empty.";
 	}
-	for (let i = 0; i < coordinates.length; i++) {
-		const c = coordinates[i];
-		if (c === null || typeof c !== "object") {
+
+	const today = Date.parse(new Date().toISOString().slice(0, 10) + "T00:00Z");
+	const earliest = today - MAX_PAST_DAYS * DAY_MS;
+	const latest = today + (MAX_FUTURE_DAYS + 1) * DAY_MS - HOUR_MS;
+
+	for (let i = 0; i < points.length; i++) {
+		const p = points[i];
+		if (p === null || typeof p !== "object") {
 			return `Entry ${i} is not an object.`;
 		}
-		if (typeof c.lat !== "number" || c.lat < -90 || c.lat > 90) {
+		if (typeof p.lat !== "number" || p.lat < -90 || p.lat > 90) {
 			return `Entry ${i}: "lat" must be a number between -90 and 90.`;
 		}
-		if (typeof c.lon !== "number" || c.lon < -180 || c.lon > 180) {
+		if (typeof p.lon !== "number" || p.lon < -180 || p.lon > 180) {
 			return `Entry ${i}: "lon" must be a number between -180 and 180.`;
+		}
+		if (p.ele !== undefined && typeof p.ele !== "number") {
+			return `Entry ${i}: "ele" must be a number (meters) if given.`;
+		}
+		if (typeof p.time !== "string" || !TIME_FORMAT.test(p.time) || isNaN(toMs(p.time))) {
+			return `Entry ${i}: "time" must look like "2026-11-09T10:00" (local time).`;
+		}
+		const hour = toMs(nearestHour(p.time));
+		if (hour < earliest || hour > latest) {
+			return `Entry ${i}: "time" must be between ${MAX_PAST_DAYS} days ago and ${MAX_FUTURE_DAYS} days ahead.`;
 		}
 	}
 	return null;
 }
 
-// One Open-Meteo call for a whole batch of coordinates
+// One Open-Meteo call for a whole batch of points
 async function fetchBatch(batch) {
+	const hours = batch.map((p) => nearestHour(p.time));
+	const dates = hours.map((h) => h.slice(0, 10)).sort();
+
 	const params = new URLSearchParams({
-		latitude: batch.map((c) => c.lat).join(","),
-		longitude: batch.map((c) => c.lon).join(","),
-		current: "temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code",
-		daily: "weather_code,temperature_2m_max,temperature_2m_min",
-		forecast_days: String(FORECAST_DAYS),
+		latitude: batch.map((p) => p.lat).join(","),
+		longitude: batch.map((p) => p.lon).join(","),
+		hourly: HOURLY_FIELDS.join(","),
+		start_date: dates[0],
+		end_date: dates[dates.length - 1],
 		timezone: "auto",
 	});
+	// "nan" = Open-Meteo uses its own elevation for that point
+	if (batch.some((p) => p.ele !== undefined)) {
+		params.set("elevation", batch.map((p) => p.ele ?? "nan").join(","));
+	}
 
 	const response = await fetch(`${OPEN_METEO_URL}?${params}`);
 	if (!response.ok) {
@@ -169,36 +206,52 @@ async function fetchBatch(batch) {
 		data = [data];
 	}
 
-	return data.map((location, i) => formatLocation(batch[i], location));
+	const u = data[0].hourly_units;
+	return {
+		units: {
+			temperature: u.temperature_2m,
+			precipitation: u.precipitation,
+			precipitation_probability: u.precipitation_probability,
+			wind_speed: u.wind_speed_10m,
+		},
+		results: data.map((location, i) => formatPoint(batch[i], hours[i], location)),
+	};
 }
 
-function formatLocation(coordinate, location) {
-	const current = location.current;
-	const daily = location.daily;
+function formatPoint(point, hour, location) {
+	const hourly = location.hourly;
+	const index = hourly.time.indexOf(hour);
+	if (index === -1) {
+		throw new Error(`No data for ${hour} at ${point.lat},${point.lon}.`);
+	}
 
 	return {
-		lat: coordinate.lat,
-		lon: coordinate.lon,
-		timezone: location.timezone,
-		current: {
-			time: current.z.iso.time,
-			temperature: current.temperature_2m,
-			humidity: current.relative_humidity_2m,
-			wind_speed: current.wind_speed_10m,
-			weather: describe(current.weather_code),
-		},
-		forecast: daily.time.map((date, d) => ({
-			date,
-			temp_min: daily.temperature_2m_min[d],
-			temp_max: daily.temperature_2m_max[d],
-			weather: describe(daily.weather_code[d]),
-		})),
-		units: {
-			temperature: location.current_units.temperature_2m,
-			humidity: location.current_units.relative_humidity_2m,
-			wind_speed: location.current_units.wind_speed_10m,
+		lat: point.lat,
+		lon: point.lon,
+		ele: point.ele ?? location.elevation,
+		time: point.time,
+		weather: {
+			hour,
+			temperature: hourly.temperature_2m[index],
+			precipitation: hourly.precipitation[index],
+			precipitation_probability: hourly.precipitation_probability[index],
+			wind_speed: hourly.wind_speed_10m[index],
+			wind_gusts: hourly.wind_gusts_10m[index],
+			weather_code: hourly.weather_code[index],
+			description: describe(hourly.weather_code[index]),
 		},
 	};
+}
+
+// Local time strings are handled as if they were UTC, so no timezone shift happens.
+function toMs(time) {
+	return Date.parse(time + "Z");
+}
+
+// "2026-11-09T10:24" -> "2026-11-09T10:00", "2026-11-09T23:40" -> "2026-11-10T00:00"
+function nearestHour(time) {
+	const ms = Math.round(toMs(time) / HOUR_MS) * HOUR_MS;
+	return new Date(ms).toISOString().slice(0, 16);
 }
 
 function describe(code) {
