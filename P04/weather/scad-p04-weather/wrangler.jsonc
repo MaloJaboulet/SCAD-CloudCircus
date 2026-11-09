@@ -29,10 +29,7 @@
 	 * https://developers.cloudflare.com/workers/configuration/secrets/
 	 */
 	"vars": {
-		"LIMIT_CHECK": "on", // R1 on/off (override per request with ?limit=off)
-		"MAX_PAYLOAD_MB": 1, // max request size
-		"BATCH_SIZE": 100, // coordinates per Open-Meteo call
-		"MAX_SUBREQUESTS": 50 // Cloudflare free plan: 50 outgoing calls per request
+		"BATCH_SIZE": 100 // points per Open-Meteo call
 	}
 	/**
 	 * Static Assets

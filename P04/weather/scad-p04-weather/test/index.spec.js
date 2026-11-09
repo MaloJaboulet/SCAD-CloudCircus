@@ -39,19 +39,4 @@ describe("weather function", () => {
 		const response = await post("not json");
 		expect(response.status).toBe(400);
 	});
-
-	it("rejects invalid coordinates with 400", async () => {
-		const response = await post(JSON.stringify([{ lat: 200, lon: 8.54, time: inHours(1) }]));
-		expect(response.status).toBe(400);
-	});
-
-	it("rejects a time more than 15 days ahead with 400", async () => {
-		const response = await post(JSON.stringify([{ lat: 46.95, lon: 7.44, time: inHours(24 * 30) }]));
-		expect(response.status).toBe(400);
-	});
-
-	it("rejects payloads larger than 1 MB with 413", async () => {
-		const response = await post("x".repeat(1024 * 1024 + 1));
-		expect(response.status).toBe(413);
-	});
 });

@@ -6,11 +6,6 @@
  *         "ele" is optional and improves temperature in the mountains.
  * Output: weather at the nearest full hour for every point (via Open-Meteo)
  *
- * R1 (limit awareness):
- *   - payload larger than MAX_PAYLOAD_MB -> 413
- *   - more Open-Meteo calls needed than MAX_SUBREQUESTS -> 413
- *   Toggle with LIMIT_CHECK in wrangler.jsonc ("on"/"off")
- *   or per request with ?limit=on / ?limit=off
  */
 
 const OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast";
@@ -22,12 +17,7 @@ const HOURLY_FIELDS = [
 	"wind_gusts_10m",
 	"weather_code",
 ];
-// Range Open-Meteo accepts for start_date / end_date
-const MAX_PAST_DAYS = 90;
-const MAX_FUTURE_DAYS = 15;
-const TIME_FORMAT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 const HOUR_MS = 60 * 60 * 1000;
-const DAY_MS = 24 * HOUR_MS;
 
 // WMO weather codes used by Open-Meteo
 const WEATHER_CODES = {
@@ -63,119 +53,40 @@ const WEATHER_CODES = {
 
 export default {
 	async fetch(request, env) {
-		const url = new URL(request.url);
-		const config = readConfig(env, url);
+		const batchSize = Number(env.BATCH_SIZE ?? 100);
 
 		if (request.method === "GET") {
 			return json({
 				usage: 'POST a JSON array like [{"lat": 46.95, "lon": 7.44, "ele": 540, "time": "2026-11-09T10:00"}]',
-				limit_check: config.limitCheck,
-				max_payload_mb: config.maxPayloadMb,
-				batch_size: config.batchSize,
-				max_subrequests: config.maxSubrequests,
+				batch_size: batchSize,
 			});
 		}
 		if (request.method !== "POST") {
 			return error(405, "Method not allowed. Use POST.");
 		}
 
-		const maxBytes = config.maxPayloadMb * 1024 * 1024;
-
-		// R1: reject early based on the Content-Length header
-		const declaredSize = Number(request.headers.get("content-length"));
-		if (config.limitCheck && declaredSize > maxBytes) {
-			return payloadTooLarge(declaredSize, maxBytes);
-		}
-
-		const body = await request.text();
-
-		// R1: check the real size too (header can be missing or wrong)
-		const actualSize = new TextEncoder().encode(body).length;
-		if (config.limitCheck && actualSize > maxBytes) {
-			return payloadTooLarge(actualSize, maxBytes);
-		}
-
 		let points;
 		try {
-			points = JSON.parse(body);
+			points = JSON.parse(await request.text());
 		} catch {
 			return error(400, "Invalid JSON.");
 		}
 
-		const validationError = validate(points);
-		if (validationError) {
-			return error(400, validationError);
+		if (points.length === 0) {
+			return json({count: 0, results: []});
 		}
 
-		const batches = chunk(points, config.batchSize);
-
-		// R1: predict the number of outgoing calls before starting
-		if (config.limitCheck && batches.length > config.maxSubrequests) {
-			const maxPoints = config.maxSubrequests * config.batchSize;
-			return error(
-				413,
-				`Too many points: ${points.length} would need ${batches.length} API calls, ` +
-					`limit is ${config.maxSubrequests} calls (max ${maxPoints} points).`,
-			);
-		}
+		const batches = chunk(points, batchSize);
 
 		try {
 			const batchResults = await Promise.all(batches.map(fetchBatch));
 			const results = batchResults.flatMap((b) => b.results);
-			return json({ count: results.length, units: batchResults[0].units, results });
+			return json({count: results.length, units: batchResults[0].units, results});
 		} catch (e) {
 			return error(502, `Weather API request failed: ${e.message}`);
 		}
 	},
 };
-
-function readConfig(env, url) {
-	const queryLimit = url.searchParams.get("limit");
-	const limitSetting = queryLimit ?? env.LIMIT_CHECK ?? "on";
-	return {
-		limitCheck: limitSetting !== "off",
-		maxPayloadMb: Number(env.MAX_PAYLOAD_MB ?? 1),
-		batchSize: Number(env.BATCH_SIZE ?? 100),
-		maxSubrequests: Number(env.MAX_SUBREQUESTS ?? 50),
-	};
-}
-
-function validate(points) {
-	if (!Array.isArray(points)) {
-		return 'Body must be a JSON array like [{"lat": 46.95, "lon": 7.44, "time": "2026-11-09T10:00"}].';
-	}
-	if (points.length === 0) {
-		return "Point list is empty.";
-	}
-
-	const today = Date.parse(new Date().toISOString().slice(0, 10) + "T00:00Z");
-	const earliest = today - MAX_PAST_DAYS * DAY_MS;
-	const latest = today + (MAX_FUTURE_DAYS + 1) * DAY_MS - HOUR_MS;
-
-	for (let i = 0; i < points.length; i++) {
-		const p = points[i];
-		if (p === null || typeof p !== "object") {
-			return `Entry ${i} is not an object.`;
-		}
-		if (typeof p.lat !== "number" || p.lat < -90 || p.lat > 90) {
-			return `Entry ${i}: "lat" must be a number between -90 and 90.`;
-		}
-		if (typeof p.lon !== "number" || p.lon < -180 || p.lon > 180) {
-			return `Entry ${i}: "lon" must be a number between -180 and 180.`;
-		}
-		if (p.ele !== undefined && typeof p.ele !== "number") {
-			return `Entry ${i}: "ele" must be a number (meters) if given.`;
-		}
-		if (typeof p.time !== "string" || !TIME_FORMAT.test(p.time) || isNaN(toMs(p.time))) {
-			return `Entry ${i}: "time" must look like "2026-11-09T10:00" (local time).`;
-		}
-		const hour = toMs(nearestHour(p.time));
-		if (hour < earliest || hour > latest) {
-			return `Entry ${i}: "time" must be between ${MAX_PAST_DAYS} days ago and ${MAX_FUTURE_DAYS} days ahead.`;
-		}
-	}
-	return null;
-}
 
 // One Open-Meteo call for a whole batch of points
 async function fetchBatch(batch) {
@@ -266,19 +177,13 @@ function chunk(list, size) {
 	return chunks;
 }
 
-function payloadTooLarge(size, maxBytes) {
-	const sizeMb = (size / 1024 / 1024).toFixed(2);
-	const maxMb = (maxBytes / 1024 / 1024).toFixed(2);
-	return error(413, `Payload too large: ${sizeMb} MB, limit is ${maxMb} MB.`);
-}
-
 function json(data, status = 200) {
 	return new Response(JSON.stringify(data, null, 2), {
 		status,
-		headers: { "content-type": "application/json" },
+		headers: {"content-type": "application/json"},
 	});
 }
 
 function error(status, message) {
-	return json({ error: message }, status);
+	return json({error: message}, status);
 }

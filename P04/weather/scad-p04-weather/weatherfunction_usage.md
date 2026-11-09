@@ -4,7 +4,7 @@ Link to the weather function: `https://scad-p04-weather.martiel3.workers.dev/`
 
 ## How to call the function
 
-POST /            (add ?limit=off to disable the R1 limit check)
+POST /
 Content-Type: `application/json`
 
 One entry per route point. "time" = local arrival time, "ele" is optional.
@@ -35,6 +35,7 @@ The response is a JSON object with the following structure:
 ```
 
 ## ERRORS: `{ "error": "message" }`
-- 400 invalid JSON, coordinates or time
-- 413 payload > 1 MB or more than 5000 points
-- 502 Open-Meteo failed
+- 400 invalid JSON
+- 502 Open-Meteo failed, e.g. invalid points, time more than 15 days ahead or more than ~5000 points
+
+An empty list `[]` returns `{"count": 0, "results": []}`.
