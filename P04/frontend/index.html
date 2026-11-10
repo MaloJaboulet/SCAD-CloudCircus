@@ -21,33 +21,21 @@
 		<h2>1. Upload &amp; settings</h2>
 
 		<div class="field">
-			<label for="gpx">GPX file</label>
+			<label for="gpx">GPX file (max 50 MB)</label>
 			<input id="gpx" name="file" type="file" accept=".gpx" required>
 		</div>
 
 		<div class="field">
 			<label for="start-time">Start time</label>
-			<input id="start-time" name="startTime" type="datetime-local">
+			<input id="start-time" name="startTime" type="datetime-local" required>
 		</div>
 
-		<div class="field-row">
-			<div class="field">
-				<label for="pace">Pace (km/h)</label>
-				<input id="pace" name="paceKmh" type="number" value="5" min="1" max="30" step="0.5">
-			</div>
-			<div class="field">
-				<label for="sample-km">sampleKm</label>
-				<input id="sample-km" name="sampleKm" type="number" value="2" min="0.01" max="50" step="0.01">
-			</div>
+		<div class="field">
+			<label for="pace">Pace (km/h)</label>
+			<input id="pace" name="paceKmh" type="number" value="5" min="1" max="30" step="0.5">
 		</div>
 
-		<fieldset class="toggles">
-			<legend>Requirement toggles</legend>
-			<label class="check"><input type="checkbox" name="r1" checked> R1 Limit awareness</label>
-			<label class="check"><input type="checkbox" name="r2" checked> R2 Adaptive switching</label>
-			<label class="check"><input type="checkbox" name="r3"> R3 Failover</label>
-			<label class="check"><input type="checkbox" name="r4"> R4 Auto restart</label>
-		</fieldset>
+		<label class="check"><input type="checkbox" name="limitAwareness" checked> R1 Limit awareness</label>
 
 		<button type="submit" id="submit-btn">Analyze</button>
 		<p id="form-error" class="error" role="alert" hidden></p>
@@ -56,9 +44,8 @@
 	<section class="results" aria-live="polite">
 		<div class="card">
 			<h2>2. Result</h2>
-			<div id="stats" class="stats">
-				<p class="muted">Upload a GPX file and press Analyze.</p>
-			</div>
+			<p id="status" class="muted">Upload a GPX file and press Analyze.</p>
+			<div id="stats" class="stats"></div>
 		</div>
 
 		<div class="card">
@@ -76,8 +63,13 @@
 		<div class="card">
 			<h2>Warnings</h2>
 			<ul id="warnings" class="warnings">
-				<li class="muted">No data yet.</li>
+				<li class="muted">Not available yet.</li>
 			</ul>
+		</div>
+
+		<div class="card">
+			<h2>Risk analyzer</h2>
+			<pre id="risk" class="json muted">No data yet.</pre>
 		</div>
 	</section>
 </main>
