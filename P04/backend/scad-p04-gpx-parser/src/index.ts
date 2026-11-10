@@ -151,7 +151,7 @@ export default {
 			const doc = parser.parseFromString(xmlText, 'text/xml');
 
 			if (!isValidGpx(doc)) {
-				return jsonResponse({ valid: false, error: 'The uploaded file is not a valid GPX file.' }, 400);
+				return jsonResponse({ error: 'The uploaded file is not a valid GPX file.' }, 400);
 			}
 
 			const geoJson = gpx(doc);
@@ -166,15 +166,10 @@ export default {
 
 
 			return jsonResponse({
-				valid: true,
-				tracks: doc.getElementsByTagName('trk').length,
-				routes: doc.getElementsByTagName('rte').length,
-				waypoints: doc.getElementsByTagName('wpt').length,
-				features: geoJson.features.length,
 				coordinates
 			});
 		} catch {
-			return jsonResponse({ valid: false, error: 'The uploaded file is not a valid GPX file.' }, 400);
+			return jsonResponse({ error: 'The uploaded file is not a valid GPX file.' }, 400);
 		}
 	}
 } satisfies ExportedHandler<Env>;
