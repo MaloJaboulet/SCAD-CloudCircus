@@ -25,7 +25,9 @@
 	"vars": {
 		"PARSER_URL": "https://parser/run",
 		"SUBSETTER_URL": "https://subsetter/run",
-		"WEATHER_URL": "https://scad-p04-weather.martiel3.workers.dev/"
+		"WEATHER_URL": "https://scad-p04-weather.martiel3.workers.dev/",
+		"FILE_RECEIVER_URL": "TODO",
+		"ANALYZER_URL": "https://scad-p04-risk-analyzer.widmele2.workers.dev"
 	},
 	/**
 	 * Service Bindings (only for Workers in same Cloudflare account).

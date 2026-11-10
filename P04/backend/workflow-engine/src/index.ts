@@ -12,6 +12,8 @@ type Env = {
 	PARSER_URL: string;
 	SUBSETTER_URL: string;
 	WEATHER_URL: string;
+	FILE_RECEIVER_URL: string;
+	ANALYZER_URL: string;
 };
 
 type Params = {
@@ -22,6 +24,7 @@ type Params = {
 };
 
 type StepResult = Record<string, string | number | boolean | null>;
+type FileReceiverResult = StepResult | false;
 
 const retry = {
 	retries: { limit: 3, delay: "5 seconds", backoff: "exponential" as const },
@@ -32,9 +35,25 @@ export class RouteSafeWorkflow extends WorkflowEntrypoint<Env, Params> {
 	async run(event: WorkflowEvent<Params>, step: WorkflowStep) {
 
 		// Receiver
-		const fileReceiver = await step.do("File Receiver", retry, async () => {
-			return event.payload as unknown as StepResult;
+		const fileReceiver = await step.do("File Receiver", retry, async (): Promise<FileReceiverResult> => {
+			const headers: Record<string, string> = {
+				"Content-Type": "application/json",
+			};
+
+			const res = await fetch(this.env.FILE_RECEIVER_URL, {
+				method: "POST",
+				headers,
+				body: JSON.stringify({key: event.payload.key, enabled: event.payload.limitAwareness}),
+			});
+			if (!res.ok) throw new Error(`File Receiver failed: ${res.status} Message: ${await res.text()}`);
+			return (await res.json()) as FileReceiverResult;
 		});
+
+		if (fileReceiver === false) {
+			return {
+				message: "File is too big and exceeds the limit.",
+			};
+		}
 
 		// Parser
 		const parsed = await step.do("Parser", retry, async () => {
@@ -74,9 +93,18 @@ export class RouteSafeWorkflow extends WorkflowEntrypoint<Env, Params> {
 		});
 
 		// Analyzer
-		return await step.do("Analyzer (final)", retry, async () => {
-			// call whatever A is, then return the result
-			return { done: true, subset, weather };
+		const analyzer = await step.do("Analyzer", retry, async () => {
+			const headers: Record<string, string> = {
+				"Content-Type": "application/json",
+			};
+
+			const res = await fetch(this.env.ANALYZER_URL, {
+				method: "POST",
+				headers,
+				body: JSON.stringify(weather),
+			});
+			if (!res.ok) throw new Error(`Risk analyzer failed: ${res.status} Message: ${await res.text()}`);
+			return (await res.json()) as StepResult;
 		});
 	}
 }
