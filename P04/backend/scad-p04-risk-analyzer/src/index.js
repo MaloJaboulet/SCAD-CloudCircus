@@ -57,7 +57,7 @@ export function scoreWeather(weather) {
 
 	const highestFactor = factors.reduce((highest, factor) => Math.max(highest, factor.score), 1);
 	const elevatedScore = factors.length >= 3 ? highestFactor + 1 : highestFactor;
-	const reasons = factors.map((factor) => factor.reason);
+	const reasons = [...factors].sort((first, second) => second.score - first.score).map((factor) => factor.reason);
 	if (factors.length >= 3) reasons.push("Several hazardous conditions together");
 
 	return {
@@ -91,6 +91,33 @@ function validatePoint(point, index) {
 	return null;
 }
 
+function summarizeResults(results, risk) {
+	const riskLabels = ["No", "Low", "Moderate", "High", "Very high"];
+	const elevatedPoints = results.filter((point) => point.risk > 1).length;
+	const mainConcerns = [...new Set(results.flatMap((point) => point.reasons))].slice(0, 3);
+	const riskLabel = riskLabels[risk - 1];
+
+	if (results.length === 0) {
+		return {
+			risk_label: "No risk",
+			text: "No route points were provided, so no weather-related hiking risk was identified.",
+			elevated_points: 0,
+			main_concerns: [],
+		};
+	}
+
+	const concernText = mainConcerns.length > 0
+		? ` Main concerns: ${mainConcerns.join(", ")}.`
+		: " No significant weather hazards were identified.";
+
+	return {
+		risk_label: `${riskLabel} hiking risk`,
+		text: `${riskLabel} hiking risk across ${results.length} route point${results.length === 1 ? "" : "s"}. ${elevatedPoints} point${elevatedPoints === 1 ? " has" : "s have"} elevated risk.${concernText}`,
+		elevated_points: elevatedPoints,
+		main_concerns: mainConcerns,
+	};
+}
+
 export default {
 	async fetch(request) {
 		if (request.method !== "POST") {
@@ -119,6 +146,12 @@ export default {
 		}));
 		const risk = results.reduce((highest, point) => Math.max(highest, point.risk), 1);
 
-		return jsonResponse({ count: results.length, risk, units: input.units ?? {}, results });
+		return jsonResponse({
+			count: results.length,
+			risk,
+			summary: summarizeResults(results, risk),
+			units: input.units ?? {},
+			results,
+		});
 	},
 };

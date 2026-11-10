@@ -44,6 +44,11 @@ describe("hiking weather risk worker", () => {
 
 		expect(response.status).toBe(200);
 		expect(body.risk).toBe(1);
+		expect(body.summary).toMatchObject({
+			risk_label: "No hiking risk",
+			elevated_points: 0,
+			main_concerns: [],
+		});
 		expect(body.results[0].risk).toBe(1);
 		expect(body.results[0].reasons).toEqual([]);
 	});
@@ -66,6 +71,9 @@ describe("hiking weather risk worker", () => {
 		const body = await response.json();
 
 		expect(body.risk).toBe(5);
+		expect(body.summary.risk_label).toBe("Very high hiking risk");
+		expect(body.summary.elevated_points).toBe(1);
+		expect(body.summary.text).toContain("Thunderstorm or lightning");
 		expect(body.results[0].reasons).toContain("Thunderstorm or lightning");
 		expect(body.results[0].reasons).toContain("Several hazardous conditions together");
 	});
@@ -80,7 +88,12 @@ describe("hiking weather risk worker", () => {
 
 	it("returns risk 1 for an empty route", async () => {
 		const response = await worker.fetch(requestFor([]), env, createExecutionContext());
-		expect(await response.json()).toMatchObject({ count: 0, risk: 1, results: [] });
+		expect(await response.json()).toMatchObject({
+			count: 0,
+			risk: 1,
+			results: [],
+			summary: { risk_label: "No risk", elevated_points: 0 },
+		});
 	});
 
 	it("rejects malformed JSON and invalid weather data", async () => {
