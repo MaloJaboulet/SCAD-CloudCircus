@@ -161,7 +161,7 @@ These files can be used to test the app. The first three are small and should wo
 - [Alvier.gpx](alvier.gpx)
 - [Hohtenn.gpx](hohtenn.gpx)
 - [Marmontana.gpx](marmontana.gpx)
-- [Switzerland Rout 10mb](switzerland_route_10mb.gpx)
+- [Switzerland Route 10mb](switzerland_route_10mb.gpx)
 
 ## Links
 
