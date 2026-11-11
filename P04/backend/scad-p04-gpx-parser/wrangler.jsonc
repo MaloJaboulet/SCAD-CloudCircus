@@ -11,7 +11,8 @@
 		"enabled": true
 	},
 	"vars": {
-		"GPX_STORAGE_URL": "https://eb037e13f6220751c377f901494cd028.r2.cloudflarestorage.com"
+		"R2_ACCOUNT_ID": "eb037e13f6220751c377f901494cd028",
+		"R2_BUCKET": "scad-p04",
 	},
 	"upload_source_maps": true
 	/**

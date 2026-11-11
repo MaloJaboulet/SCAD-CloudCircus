@@ -1,10 +1,13 @@
 import { gpx } from '@tmcw/togeojson';
 import { Document, DOMParser } from '@xmldom/xmldom';
 import haversine from 'haversine-distance';
+import { AwsClient } from 'aws4fetch';
 
 interface Env {
-	GPX_STORAGE_URL: string;
-	GPX_STORAGE_TOKEN: string;
+	R2_ACCOUNT_ID: string;
+	R2_BUCKET: string;
+	R2_ACCESS_KEY_ID: string;
+	R2_SECRET_ACCESS_KEY: string;
 }
 
 interface ParseRequest {
@@ -65,12 +68,18 @@ async function parseRequestPayload(request: Request): Promise<ParseInput | Respo
 	}
 }
 
-function createFileUrl(key: string, storageUrl: string): URL | Response {
-	try {
-		return new URL(key, `${storageUrl.replace(/\/+$/, '')}/`);
-	} catch {
-		return jsonResponse({ error: 'The configured GPX storage URL is invalid.' }, 500);
-	}
+function createR2Client(env: Env): AwsClient {
+	return new AwsClient({
+		accessKeyId: env.R2_ACCESS_KEY_ID,
+		secretAccessKey: env.R2_SECRET_ACCESS_KEY,
+		service: 's3',
+		region: 'auto'
+	});
+}
+
+function createObjectUrl(key: string, env: Env): string {
+	const encodedKey = key.split('/').map(encodeURIComponent).join('/');
+	return `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com/${env.R2_BUCKET}/${encodedKey}`;
 }
 
 function isValidGpx(doc: Document): boolean {
@@ -142,20 +151,21 @@ function addTimestamps(coordinates: Coordinate[], startTime: string, paceKmh: nu
 }
 
 async function loadGpxText(input: ParseInput, env: Env): Promise<string | Response> {
-	const fileUrlResult = createFileUrl(input.key!, env.GPX_STORAGE_URL);
-	if (fileUrlResult instanceof Response) {
-		return fileUrlResult;
-	}
+	let fileResponse: Response;
 
-	const fileResponse = await fetch(fileUrlResult, {
-		headers: { Authorization: `Bearer ${env.GPX_STORAGE_TOKEN}` }
-	});
+	try {
+		const r2 = createR2Client(env);
+		fileResponse = await r2.fetch(createObjectUrl(input.key!, env));
+	} catch {
+		return jsonResponse({ error: 'The GPX file could not be retrieved.' }, 502);
+	}
 
 	if (fileResponse.status === 404) {
 		return jsonResponse({ error: 'The requested GPX file was not found.' }, 404);
 	}
 
 	if (!fileResponse.ok) {
+		console.error(`R2 request failed with status ${fileResponse.status}`);
 		return jsonResponse({ error: 'The GPX file could not be retrieved.' }, 502);
 	}
 
