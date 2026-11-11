@@ -106,6 +106,11 @@ export class RouteSafeWorkflow extends WorkflowEntrypoint<Env, Params> {
 			if (!res.ok) throw new Error(`Risk analyzer failed: ${res.status} Message: ${await res.text()}`);
 			return (await res.json()) as StepResult;
 		});
+
+		return {
+			message: "Workflow completed successfully.",
+			result: analyzer,
+		};
 	}
 }
 
