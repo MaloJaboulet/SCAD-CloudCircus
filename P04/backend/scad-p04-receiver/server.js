@@ -7,16 +7,16 @@ const CPU_LIMIT_MS = 10;
 const BASE_PARSE_TIME_MS = 1;
 const PARSE_TIME_PER_MB_MS = 2;
 const MAX_REQUEST_BYTES = 16 * 1024;
-const R2_ENDPOINT =  process.env.R2_ENDPOINT || "https://eb037e13f6220751c377f901494cd028.r2.cloudflarestorage.com";
-const R2_BUCKET_NAME = process.env.GPX_STORAGE_BUCKET || "scad-p04";
-const R2_ACCESS_KEY_ID = process.env.R2_ACCESS_KEY_ID;
-const R2_SECRET_ACCESS_KEY = process.env.R2_SECRET_ACCESS_KEY;
+const BUCKET_ENDPOINT =  process.env.BUCKET_ENDPOINT || "https://eb037e13f6220751c377f901494cd028.r2.cloudflarestorage.com";
+const BUCKET_NAME = process.env.BUCKET_NAME || "scad-p04";
+const BUCKET_ACCESS_KEY_ID = process.env.BUCKET_ACCESS_KEY_ID;
+const BUCKET_SECRET_ACCESS_KEY = process.env.BUCKET_SECRET_ACCESS_KEY;
 const s3Client = new S3Client({
 	region: "auto",
-	endpoint: R2_ENDPOINT,
+	endpoint: BUCKET_ENDPOINT,
 	credentials: {
-		accessKeyId: R2_ACCESS_KEY_ID,
-		secretAccessKey: R2_SECRET_ACCESS_KEY,
+		accessKeyId: BUCKET_ACCESS_KEY_ID,
+		secretAccessKey: BUCKET_SECRET_ACCESS_KEY,
 	},
 });
 
@@ -59,14 +59,14 @@ function validateKey(key) {
 }
 
 async function readObjectSize(key) {
-	if (!R2_ACCESS_KEY_ID || !R2_SECRET_ACCESS_KEY) {
+	if (!BUCKET_ACCESS_KEY_ID || !BUCKET_SECRET_ACCESS_KEY) {
 		throw httpError("R2 S3 credentials are not configured.", 500);
 	}
 
 	try {
 		const result = await s3Client.send(
 			new HeadObjectCommand({
-				Bucket: R2_BUCKET_NAME,
+				Bucket: BUCKET_NAME,
 				Key: key.trim(),
 			})
 		);

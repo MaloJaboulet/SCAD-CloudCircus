@@ -3,8 +3,8 @@ const http = require("node:http");
 const test = require("node:test");
 
 process.env.GPX_STORAGE_TOKEN = "test-token";
-process.env.R2_ACCESS_KEY_ID = "test-access-key";
-process.env.R2_SECRET_ACCESS_KEY = "test-secret-key";
+process.env.BUCKET_ACCESS_KEY_ID = "test-access-key";
+process.env.BUCKET_SECRET_ACCESS_KEY = "test-secret-key";
 
 const {
 	checkFile,
