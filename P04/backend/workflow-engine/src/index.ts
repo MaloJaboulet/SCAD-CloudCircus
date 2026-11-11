@@ -60,7 +60,7 @@ export class RouteSafeWorkflow extends WorkflowEntrypoint<Env, Params> {
 			const res = await this.env.PARSER.fetch(this.env.PARSER_URL, {
 				method: "POST",
 				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({ key: event.payload.key }),
+				body: JSON.stringify({ key: event.payload.key, startTime: event.payload.startTime, paceKmh: event.payload.paceKmh }),
 			});
 			if (!res.ok) throw new Error(`Parser failed: ${res.status} Message: ${await res.text()}`);
 			return (await res.json()) as StepResult;

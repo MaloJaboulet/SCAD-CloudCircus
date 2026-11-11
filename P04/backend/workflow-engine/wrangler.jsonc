@@ -26,7 +26,7 @@
 		"PARSER_URL": "https://parser/run",
 		"SUBSETTER_URL": "https://subsetter/run",
 		"WEATHER_URL": "https://scad-p04-weather.martiel3.workers.dev/",
-		"FILE_RECEIVER_URL": "TODO",
+		"FILE_RECEIVER_URL": "https://scad-p04-routesafe-receiver-scad-p04-team8.apps.exoscale-ch-gva-2-0.appuio.cloud/check",
 		"ANALYZER_URL": "https://scad-p04-risk-analyzer.widmele2.workers.dev"
 	},
 	/**
