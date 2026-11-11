@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="description" content="RouteSafe: weather risk check for your GPX track">
+	<title>RouteSafe</title>
+	<link rel="stylesheet" href="style.css">
+	<!-- swisstopo GeoAdmin API: must be a plain (not async/defer) script -->
+	<script src="https://api3.geo.admin.ch/loader.js?lang=en&amp;version=4.4.2"></script>
+	<script type="module" src="js/main.js"></script>
+</head>
+<body>
+<header class="site-header">
+	<h1>RouteSafe</h1>
+	<p>Weather risk check for your GPX track</p>
+</header>
+
+<main class="layout">
+	<form id="analyze-form" class="card form" novalidate>
+		<h2>1. Upload &amp; settings</h2>
+
+		<div class="field">
+			<label for="gpx">GPX file (max 50 MB)</label>
+			<input id="gpx" name="file" type="file" accept=".gpx" required>
+		</div>
+
+		<div class="field">
+			<label for="start-time">Start time (max. 15 days ahead)</label>
+			<input id="start-time" name="startTime" type="datetime-local" required>
+		</div>
+
+		<div class="field">
+			<label for="pace">Pace (km/h)</label>
+			<input id="pace" name="paceKmh" type="number" value="5" min="1" max="30" step="0.5">
+		</div>
+
+		<label class="check"><input type="checkbox" name="limitAwareness" checked> R1 Limit awareness</label>
+
+		<button type="submit" id="submit-btn">Analyze</button>
+		<button type="button" id="clear-btn" class="secondary">Clear results</button>
+		<p id="form-error" class="error" role="alert" hidden></p>
+	</form>
+
+	<section class="results" aria-live="polite">
+		<div class="card">
+			<h2>2. Result</h2>
+			<p id="status" class="muted">Upload a GPX file and press Analyze.</p>
+			<div id="overview" class="overview"></div>
+		</div>
+
+		<div class="card">
+			<h2>Map</h2>
+			<div id="map" role="region" aria-label="Route map, points coloured by risk"></div>
+			<div class="legend" aria-label="Risk legend">
+				<span class="risk-badge risk-1">1 No</span>
+				<span class="risk-badge risk-2">2 Low</span>
+				<span class="risk-badge risk-3">3 Moderate</span>
+				<span class="risk-badge risk-4">4 High</span>
+				<span class="risk-badge risk-5">5 Very high</span>
+			</div>
+		</div>
+
+		<div class="card">
+			<h2>Risk along the route</h2>
+			<div id="timeline" class="profile">
+				<p class="muted">No data yet.</p>
+			</div>
+		</div>
+
+		<div class="card">
+			<h2>Warnings</h2>
+			<ul id="warnings" class="warnings">
+				<li class="muted">No data yet.</li>
+			</ul>
+		</div>
+
+		<details class="card raw">
+			<summary>Raw workflow output</summary>
+			<pre id="raw" class="json">No data yet.</pre>
+		</details>
+	</section>
+</main>
+</body>
+</html>
