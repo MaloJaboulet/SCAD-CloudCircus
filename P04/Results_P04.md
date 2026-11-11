@@ -110,15 +110,15 @@ flowchart TD
 
 ## Complexity
 
-The app is not very big, but it has many parts. It is:
+We consider our app to be fairly complex. Initially our plan was to use Cloudflare for all functions and host the containers on APPUiO.
+But the requirement to have a short running container forced us to also use Google Cloud as the runtime, since APPUiO doesnt support this.
+This makes RouteSafe multi-cloud and cross-region since the components are spread across Belgium (Cloud Run), Switzerland (APPUiO) and Cloudflare edge.
+We consider RouteSafe to be cloud-native because it is compromised of several stateless microservices, which allows efficient development and scaling.
+The different FaaS and CaaS technologies used combined with object storage and workflows make RouteSafe a mix-tech app. The only consistent part is the
+programming language (Javascript/Typescript).
 
-- **multi-cloud**: Cloudflare, Google Cloud and APPUiO
-- **cross-region**: Belgium (Cloud Run), Switzerland (APPUiO), Cloudflare edge
-- **mixed-tech**: FaaS, serverless CaaS, long-running container, object storage, workflow
-- **cloud-native**: stateless services, all communication over HTTP
-
-The hard part was not the code, but the configuration: secrets, keys for R2 and agreement on the in/outputs of each
-function/container (JSONs).
+The main complexity arises from having to manage configurations, secrets and accounts for the different providers. This was arguably more challenging
+than the actual development of the microservices.
 
 ## Reliability
 
