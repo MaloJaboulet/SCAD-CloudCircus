@@ -12,10 +12,6 @@ interface GpxCoordinate {
 	elevation: number;
 }
 
-interface GpxInput {
-	coordinates: GpxCoordinate[];
-}
-
 function deduplicate(points: WeatherCoordinate[]): WeatherCoordinate[] {
 	const seen = new Set<string>();
 	return points.filter((point) => {
@@ -24,6 +20,25 @@ function deduplicate(points: WeatherCoordinate[]): WeatherCoordinate[] {
 		seen.add(key);
 		return true;
 	});
+}
+
+/**
+ * Validates the request body and returns its coordinates.
+ * Throws a descriptive error if the body does not have the expected shape.
+ */
+function parseInput(input: unknown): GpxCoordinate[] {
+	const coords = (input as { coordinates?: unknown } | null)?.coordinates;
+	if (!Array.isArray(coords)) {
+		throw new Error(
+			'Body must be JSON like {"coordinates": [{"lat":..,"long":..,"elevation":..}]}'
+		);
+	}
+	for (const c of coords) {
+		if (typeof c?.lat !== 'number' || typeof c?.long !== 'number') {
+			throw new Error('Each coordinate needs numeric "lat" and "long".');
+		}
+	}
+	return coords as GpxCoordinate[];
 }
 
 /**
@@ -36,7 +51,7 @@ export function subsetCoordinates(input: unknown, limit = DEFAULT_LIMIT): Weathe
 	}
 
 	const points = deduplicate(
-		(input as GpxInput).coordinates.map(({ lat, long }) => ({
+		parseInput(input).map(({ lat, long }) => ({
 			latitude: lat,
 			longitude: long
 		}))
