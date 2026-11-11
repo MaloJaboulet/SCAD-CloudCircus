@@ -26,9 +26,9 @@
 		"PARSER_URL": "https://parser/run",
 		"SUBSETTER_URL": "https://subsetter/run",
 		"WEATHER_URL": "https://scad-p04-weather.martiel3.workers.dev/",
-		"FILE_RECEIVER_URL": "https://scad-p04-routesafe-receiver-scad-p04-team8.apps.exoscale-ch-gva-2-0.appuio.cloud/check",
+		"FILE_RECEIVER_URL": "https://scad-p04-routesafe-receiver-13072228040.europe-west1.run.app/check",
 		"ANALYZER_URL": "https://scad-p04-risk-analyzer.widmele2.workers.dev",
-		"R2_BUCKET_URL": "https://eb037e13f6220751c377f901494cd028.r2.cloudflarestorage.com",
+		"R2_BUCKET_URL": "https://eb037e13f6220751c377f901494cd028.r2.cloudflarestorage.com/scad-p04",
 	},
 	/**
 	 * Service Bindings (only for Workers in same Cloudflare account).

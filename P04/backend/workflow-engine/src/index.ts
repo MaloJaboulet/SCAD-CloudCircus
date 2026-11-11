@@ -46,7 +46,7 @@ type FileReceiverResult = StepResult | false;
 // ---------------------------------------------------------------------------
 
 const STEP_CONFIG = {
-	retries: { limit: 3, delay: "5 seconds", backoff: "exponential" as const },
+	retries: { limit: 3, delay: "5 seconds", backoff: "linear" as const },
 	timeout: "2 minutes",
 } satisfies WorkflowStepConfig;
 
