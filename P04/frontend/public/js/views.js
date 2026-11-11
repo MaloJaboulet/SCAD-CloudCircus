@@ -50,26 +50,38 @@ export function renderTimeline(results) {
 		return;
 	}
 	const W = 600, H = 150, PAD = 8, STRIP = 16;
+	const withEle = results.filter((r) => typeof r.ele === "number");
+	const LEFT = withEle.length >= 2 ? 52 : PAD; // room for the elevation scale
 	const times = results.map((r) => toDate(r.time).getTime());
 	const t0 = times[0], t1 = times[times.length - 1] || t0 + 1;
-	const x = (t) => PAD + ((t - t0) / (t1 - t0 || 1)) * (W - 2 * PAD);
+	const x = (t) => LEFT + ((t - t0) / (t1 - t0 || 1)) * (W - LEFT - PAD);
 
 	const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Risk and elevation along the route over time" });
 
-	const withEle = results.filter((r) => typeof r.ele === "number");
-	let eleText = "";
 	if (withEle.length >= 2) {
 		const eles = withEle.map((r) => r.ele);
-		const minE = min(eles), maxE = max(eles), range = maxE - minE || 1;
-		const top = PAD, bottom = H - STRIP - PAD * 2;
+		// Round the scale to a nice step (e.g. 50, 100, 200, 500 m) with about 4 lines
+		const raw = (max(eles) - min(eles) || 1) / 4;
+		const magnitude = 10 ** Math.floor(Math.log10(raw));
+		const step = [1, 2, 5, 10].map((f) => f * magnitude).find((s) => s >= raw);
+		const minE = Math.floor(min(eles) / step) * step;
+		const maxE = Math.ceil(max(eles) / step) * step;
+		const range = maxE - minE || step;
+		const top = PAD + 4, bottom = H - STRIP - PAD * 2;
 		const y = (e) => bottom - ((e - minE) / range) * (bottom - top);
+
+		for (let e = minE; e <= maxE; e += step) {
+			svg.append(svgEl("line", { x1: LEFT, x2: W - PAD, y1: y(e), y2: y(e), stroke: "#e0e0dc" }));
+			const label = svgEl("text", { x: LEFT - 6, y: y(e), "text-anchor": "end", "dominant-baseline": "middle", "font-size": 11, fill: "#5c5c58" });
+			label.textContent = e + " m";
+			svg.append(label);
+		}
 		const pts = withEle.map((r) => x(toDate(r.time).getTime()).toFixed(1) + "," + y(r.ele).toFixed(1));
 		const firstX = x(toDate(withEle[0].time).getTime()), lastX = x(toDate(withEle[withEle.length - 1].time).getTime());
 		svg.append(svgEl("polygon", {
 			points: [firstX + "," + bottom, ...pts, lastX + "," + bottom].join(" "),
-			fill: "#c9d8ea", stroke: "#1d5fa8", "stroke-width": 2,
+			fill: "#c9d8ea", "fill-opacity": 0.8, stroke: "#1d5fa8", "stroke-width": 2,
 		}));
-		eleText = Math.round(minE) + "–" + Math.round(maxE) + " m";
 	}
 
 	results.forEach((r, i) => {
@@ -86,9 +98,9 @@ export function renderTimeline(results) {
 	});
 
 	const axis = el("div", "axis");
+	axis.style.paddingLeft = (LEFT / W) * 100 + "%"; // start label below the chart, not below the scale
 	axis.append(
 		el("span", "", formatTime(results[0].time)),
-		el("span", "", eleText),
 		el("span", "", formatTime(results[results.length - 1].time, results[0].time))
 	);
 	box.replaceChildren(svg, axis);
