@@ -32,6 +32,14 @@ interface TimedCoordinate extends Coordinate {
 	time: string;
 }
 
+// Approximate bounding box for Switzerland
+const SWITZERLAND_BOUNDS = {
+	minLat: 45.862684,
+	maxLat: 47.8085,
+	minLong: 5.788544,
+	maxLong: 10.796466,
+};
+
 function jsonResponse(body: unknown, status = 200): Response {
 	return new Response(JSON.stringify(body), {
 		status,
@@ -116,8 +124,13 @@ function extractCoordinates(value: unknown): Coordinate[] {
 }
 
 function validateCoordinates(coordinates: Coordinate[]): Response | null {
+	if (coordinates.length === 0) {
+		return jsonResponse({ valid: false, error: 'No coordinates found in the file.' }, 400);
+	}
+
 	for (let i = 0; i < coordinates.length; i++) {
 		const coordinate = coordinates[i];
+
 		if (!Number.isFinite(coordinate.lat) || coordinate.lat < -90 || coordinate.lat > 90) {
 			return jsonResponse({ valid: false, error: `Entry ${i}: "lat" must be a number between -90 and 90.` }, 400);
 		}
@@ -126,6 +139,19 @@ function validateCoordinates(coordinates: Coordinate[]): Response | null {
 		}
 		if (coordinate.elevation !== null && !Number.isFinite(coordinate.elevation)) {
 			return jsonResponse({ valid: false, error: `Entry ${i}: "elevation" must be a number.` }, 400);
+		}
+
+		// Check if coordinates are within Switzerland's bounding box
+		if (
+			coordinate.lat < SWITZERLAND_BOUNDS.minLat ||
+			coordinate.lat > SWITZERLAND_BOUNDS.maxLat ||
+			coordinate.long < SWITZERLAND_BOUNDS.minLong ||
+			coordinate.long > SWITZERLAND_BOUNDS.maxLong
+		) {
+			return jsonResponse({
+				valid: false,
+				error: `Entry ${i}: Coordinate (${coordinate.lat}, ${coordinate.long}) is outside Switzerland.`
+			}, 400);
 		}
 	}
 	return null;
