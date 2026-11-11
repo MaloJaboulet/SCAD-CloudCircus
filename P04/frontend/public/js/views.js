@@ -133,7 +133,7 @@ export function renderWarnings(results) {
 		const descriptions = [...new Set(w.map((x) => x.description).filter(Boolean))].join(", ");
 		const details = [
 			descriptions,
-			Math.round(min(w.map((x) => x.temperature))) + "–" + Math.round(max(w.map((x) => x.temperature))) + " °C",
+			Math.round(min(w.map((x) => x.temperature))) + " to " + Math.round(max(w.map((x) => x.temperature))) + " °C",
 			"rain up to " + max(w.map((x) => x.precipitation_probability)) + " %",
 			"gusts up to " + Math.round(max(w.map((x) => x.wind_gusts))) + " km/h",
 		].filter(Boolean).join(" · ");
