@@ -161,7 +161,7 @@ are connected with service bindings, which also only work there.
 - Frontend: https://scad-p04-routesafe-frontend-scad-p04-team8.apps.exoscale-ch-gva-2-0.appuio.cloud/
 - Workflow: https://workflow-engine.jaboumal.workers.dev/
 - Docker Hub: https://hub.docker.com/u/martiel3
-- Screencast: TODO
+- Screencast: [Onedrive](https://zhaw-my.sharepoint.com/:v:/g/personal/widmele2_students_zhaw_ch/IQDVM_4nalwIT7n__ZHfjjYgAXnND8doAVRe-D1GZBhKKwY?nav=eyJyZWZlcnJhbEluZm8iOnsicmVmZXJyYWxBcHAiOiJPbmVEcml2ZUZvckJ1c2luZXNzIiwicmVmZXJyYWxBcHBQbGF0Zm9ybSI6IldlYiIsInJlZmVycmFsTW9kZSI6InZpZXciLCJyZWZlcnJhbFZpZXciOiJNeUZpbGVzTGlua0NvcHkifX0&e=qVeN7E)
 
 ## AI Declaration
 
