@@ -4,7 +4,7 @@ import haversine from 'haversine-distance';
 import { AwsClient } from 'aws4fetch';
 
 interface Env {
-	R2_ACCOUNT_ID: string;
+	R2_ACCOUNT_ID: string; // account ID of the bucket owner
 	R2_BUCKET: string;
 	R2_ACCESS_KEY_ID: string;
 	R2_SECRET_ACCESS_KEY: string;
@@ -98,7 +98,6 @@ function isValidGpx(doc: Document): boolean {
 
 	return tracks > 0 || routes > 0 || waypoints > 0;
 }
-
 
 function extractCoordinates(value: unknown): Coordinate[] {
 	if (!Array.isArray(value)) {
@@ -212,7 +211,7 @@ export default {
 			const timedCoordinates = addTimestamps(coordinates, payloadResult.startTime, payloadResult.paceKmh);
 
 			return jsonResponse({
-				timedCoordinates
+				coordinates: timedCoordinates
 			});
 		} catch {
 			return jsonResponse({ error: 'The uploaded file is not a valid GPX file.' }, 400);
