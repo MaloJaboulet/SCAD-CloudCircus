@@ -156,6 +156,13 @@ hard to see where a run failed.
 The downside is that we are bound to Cloudflare. The workflow can only run on Cloudflare, and the parser and subsetter
 are connected with service bindings, which also only work there.
 
+## Demo Files
+These files can be used to test the app. The first three are small and should work fine, the last one is big and will trigger R1 (fail).
+- [Alvier.gpx](alvier.gpx)
+- [Hohtenn.gpx](hohtenn.gpx)
+- [Marmontana.gpx](marmontana.gpx)
+- [Switzerland Rout 10mb](switzerland_route_10mb.gpx)
+
 ## Links
 
 - Frontend: https://scad-p04-routesafe-frontend-scad-p04-team8.apps.exoscale-ch-gva-2-0.appuio.cloud/
