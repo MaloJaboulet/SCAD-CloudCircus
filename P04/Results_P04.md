@@ -29,20 +29,70 @@ RouteSafe checks the weather risk of a hiking route. The user uploads a GPX file
 
 ### Architecture
 
-```
-Browser -> Frontend (APPUiO) -> R2 (upload)
-                    |
-                    v
-          Workflow Engine (Cloudflare)
-            1. Receiver (Cloud Run)  -> too big? stop
-            2. Parser
-            3. Subsetter
-            4. Weather -> Open-Meteo
-            5. Risk Analyzer
-            6. Delete file from R2
+```mermaid
+flowchart LR
+    User(["User / Browser"])
+
+    subgraph APPUiO["APPUiO / OpenShift (Geneva)"]
+        FE["Frontend<br/>long-running container"]
+    end
+
+    subgraph GCP["Google Cloud Run (europe-west1)"]
+        RC["Receiver<br/>short-running container"]
+    end
+
+    subgraph CF["Cloudflare"]
+        WF["Workflow Engine<br/>Cloudflare Workflows"]
+        P["GPX Parser"]
+        W["Weather"]
+        S["GPX Subsetter"]
+        R2[("R2 Bucket<br/>GPX files")]
+        A["Risk Analyzer"]
+    end
+
+    OM["Open-Meteo API"]
+
+    User --> FE
+    FE --> R2
+    FE --> WF
+    WF --> RC
+    RC .-> R2
+    WF --> P
+    P .-> R2
+    WF --> S
+    WF --> W
+    W --> OM
+    WF --> A
+    WF .-> R2
 ```
 
 The frontend container is in front of the functions. The browser only talks to the frontend server, so the bucket keys stay on the server.
+
+### Workflow
+
+```mermaid
+flowchart TD
+    Start(["Frontend: POST /start<br/>key, startTime, paceKmh, limitAwareness"]) --> Recv
+
+    Recv["Step 1: File Receiver"] --> R1{"R1 on?"}
+    R1 -- "no" --> Parse["Step 2: Parser<br/>read GPX from R2, add time per point"]
+    R1 -- "yes" --> Check{"size too large/<br/>parse time too long?"}
+    Check -- "no" --> Parse
+    Check -- "yes" --> Stop["return 'File is too big<br/>and exceeds the limit.'"]
+
+    Parse --> Sub["Step 3: Subsetter<br/>reduce to max. 50 points"]
+    Sub --> Weather["Step 4: Weather<br/>forecast from Open-Meteo"]
+    Weather --> Analyze["Step 5: Risk Analyzer<br/>risk 1-5 + summary"]
+    Analyze --> Done["return result"]
+
+    Recv & Parse & Sub & Weather & Analyze -. "error" .-> Retry{"retry<br/>(max. 3x, 5 s linear,<br/>timeout 2 min)"}
+    Retry -. "still failing" .-> Err["workflow errored"]
+
+    Stop --> Clean
+    Done --> Clean
+    Err --> Clean
+    Clean["Step 6: delete file from R2"] --> End(["Frontend polls GET /status<br/>and shows result or error"])
+```
 
 ## Selected Requirements
 
@@ -54,7 +104,6 @@ The frontend container is in front of the functions. The browser only talks to t
 The app is not very big, but it has many parts. It is:
 - **multi-cloud**: Cloudflare, Google Cloud and APPUiO
 - **cross-region**: Belgium (Cloud Run), Switzerland (APPUiO), Cloudflare edge
-- **polyglot**: TypeScript and JavaScript (small difference, both run on JS runtimes)
 - **mixed-tech**: FaaS, serverless CaaS, long-running container, object storage, workflow
 - **cloud-native**: stateless services, all communication over HTTP
 
