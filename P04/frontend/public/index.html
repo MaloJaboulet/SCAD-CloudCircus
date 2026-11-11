@@ -8,7 +8,7 @@
 	<link rel="stylesheet" href="style.css">
 	<!-- swisstopo GeoAdmin API: must be a plain (not async/defer) script -->
 	<script src="https://api3.geo.admin.ch/loader.js?lang=en&amp;version=4.4.2"></script>
-	<script src="app.js" defer></script>
+	<script type="module" src="js/main.js"></script>
 </head>
 <body>
 <header class="site-header">
@@ -26,7 +26,7 @@
 		</div>
 
 		<div class="field">
-			<label for="start-time">Start time</label>
+			<label for="start-time">Start time (max. 15 days ahead)</label>
 			<input id="start-time" name="startTime" type="datetime-local" required>
 		</div>
 
@@ -38,6 +38,7 @@
 		<label class="check"><input type="checkbox" name="limitAwareness" checked> R1 Limit awareness</label>
 
 		<button type="submit" id="submit-btn">Analyze</button>
+		<button type="button" id="clear-btn" class="secondary">Clear results</button>
 		<p id="form-error" class="error" role="alert" hidden></p>
 	</form>
 
@@ -45,17 +46,24 @@
 		<div class="card">
 			<h2>2. Result</h2>
 			<p id="status" class="muted">Upload a GPX file and press Analyze.</p>
-			<div id="stats" class="stats"></div>
+			<div id="overview" class="overview"></div>
 		</div>
 
 		<div class="card">
 			<h2>Map</h2>
-			<div id="map" role="region" aria-label="Route map"></div>
+			<div id="map" role="region" aria-label="Route map, points coloured by risk"></div>
+			<div class="legend" aria-label="Risk legend">
+				<span class="risk-badge risk-1">1 No</span>
+				<span class="risk-badge risk-2">2 Low</span>
+				<span class="risk-badge risk-3">3 Moderate</span>
+				<span class="risk-badge risk-4">4 High</span>
+				<span class="risk-badge risk-5">5 Very high</span>
+			</div>
 		</div>
 
 		<div class="card">
-			<h2>Elevation profile</h2>
-			<div id="profile" class="profile">
+			<h2>Risk along the route</h2>
+			<div id="timeline" class="profile">
 				<p class="muted">No data yet.</p>
 			</div>
 		</div>
@@ -63,14 +71,14 @@
 		<div class="card">
 			<h2>Warnings</h2>
 			<ul id="warnings" class="warnings">
-				<li class="muted">Not available yet.</li>
+				<li class="muted">No data yet.</li>
 			</ul>
 		</div>
 
-		<div class="card">
-			<h2>Risk analyzer</h2>
-			<pre id="risk" class="json muted">No data yet.</pre>
-		</div>
+		<details class="card raw">
+			<summary>Raw workflow output</summary>
+			<pre id="raw" class="json">No data yet.</pre>
+		</details>
 	</section>
 </main>
 </body>

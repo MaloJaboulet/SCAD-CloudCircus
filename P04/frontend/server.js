@@ -1,5 +1,5 @@
 // RouteSafe frontend server
-// - serves the static page (index.html, app.js, style.css)
+// - serves the static page from ./public (index.html, style.css, js/*.js)
 // - POST /api/analyze: uploads the GPX file to the bucket and starts the workflow
 // - GET  /api/status?id=...: forwards the status request to the workflow
 // The bucket secret stays on the server (environment variables), never in the browser.
@@ -7,6 +7,8 @@
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { AwsClient } from "aws4fetch";
 
 const PORT = Number(process.env.PORT || 8080);
@@ -22,12 +24,26 @@ const bucket = new AwsClient({
 	region: "auto",
 });
 
-const STATIC_FILES = {
-	"/": ["index.html", "text/html; charset=utf-8"],
-	"/index.html": ["index.html", "text/html; charset=utf-8"],
-	"/app.js": ["app.js", "text/javascript; charset=utf-8"],
-	"/style.css": ["style.css", "text/css; charset=utf-8"],
+// Static files are served from ./public
+const PUBLIC_DIR = fileURLToPath(new URL("./public/", import.meta.url));
+const CONTENT_TYPES = {
+	".html": "text/html; charset=utf-8",
+	".css": "text/css; charset=utf-8",
+	".js": "text/javascript; charset=utf-8",
 };
+
+async function serveStatic(res, pathname) {
+	const file = path.join(PUBLIC_DIR, pathname === "/" ? "index.html" : path.normalize(pathname));
+	const type = CONTENT_TYPES[path.extname(file)];
+	if (!file.startsWith(PUBLIC_DIR) || !type) return sendJson(res, 404, { error: "Not found" });
+	try {
+		const content = await readFile(file);
+		res.writeHead(200, { "content-type": type });
+		res.end(content);
+	} catch {
+		sendJson(res, 404, { error: "Not found" });
+	}
+}
 
 function sendJson(res, status, body) {
 	res.writeHead(status, { "content-type": "application/json; charset=utf-8" });
@@ -105,12 +121,7 @@ createServer(async (req, res) => {
 		if (req.method === "POST" && url.pathname === "/api/analyze") return await handleAnalyze(req, res, url);
 		if (req.method === "GET" && url.pathname === "/api/status") return await handleStatus(res, url);
 
-		const file = STATIC_FILES[url.pathname];
-		if (req.method === "GET" && file) {
-			const content = await readFile(new URL(file[0], import.meta.url));
-			res.writeHead(200, { "content-type": file[1] });
-			return res.end(content);
-		}
+		if (req.method === "GET") return await serveStatic(res, url.pathname);
 		sendJson(res, 404, { error: "Not found" });
 	} catch (err) {
 		console.error(err);

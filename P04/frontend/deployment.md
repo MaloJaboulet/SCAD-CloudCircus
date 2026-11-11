@@ -4,7 +4,7 @@ Link to the website: https://scad-p04-routesafe-frontend-scad-p04-team8.apps.exo
 
 The frontend container runs a small Node server ([server.js](server.js)) instead of plain nginx. It:
 
-- serves the page (`index.html`, `app.js`, `style.css`)
+- serves the page from `public/` (`index.html`, `style.css`, `js/*.js`)
 - `POST /api/analyze?startTime=...&paceKmh=...&limitAwareness=...` (body = the GPX file): checks the size (max 50 MB), uploads the file to the bucket and starts the workflow
 - `GET /api/status?id=...`: forwards the status request to the workflow
 
@@ -57,7 +57,7 @@ The frontend polls this every 2 seconds until `status` is `complete`, `errored` 
 Response (Cloudflare Workflows instance status):
 
 ```json
-{ "status": "complete", "error": null, "output": { ... } }
+{ "status": "complete", "error": null, "output": { "..." } }
 ```
 
 If `status` is `errored`/`terminated`, the frontend shows `error` (e.g. "Parser failed: 400" for an invalid GPX file).
@@ -66,13 +66,32 @@ If `status` is `errored`/`terminated`, the frontend shows `error` (e.g. "Parser 
 
 ```json
 {
-  "parsed": { "coordinates": [ { "lat": 46.54, "long": 7.96, "elevation": 1850 } ] },
-  "risk": { }
+  "message": "Workflow completed successfully.",
+  "result": { "...": "risk analyzer response, see P04/backend/scad-p04-risk-analyzer/risk-analyzer_usage.md" }
 }
 ```
 
-- `parsed.coordinates`: the parser output; used for the map, the stats (distance, ascent, points) and the elevation profile
-- `risk`: the risk analyzer output; shown as raw JSON in the "Risk analyzer" card (the "Warnings" card stays empty until the format is defined)
+If the workflow stops early (e.g. R1: `{ "message": "File is too big and exceeds the limit." }`, no `result`), the frontend shows `message` as an error.
+
+From `result` the frontend shows:
+
+- **Result:** overall risk (1–5), `summary.text`, `summary.main_concerns`, start/arrival/duration (from the first/last `time`), checked points, points with risk, temperature range, max. rain probability, max. gusts
+- **Map:** the route through `results[].lat/lon`, every point coloured by its `risk`
+- **Risk along the route:** risk per point over time (and the elevation, if the points contain `ele`)
+- **Warnings:** consecutive points with the same risk and `reasons` merged into one time range, with weather details
+- **Raw workflow output:** the complete `output` as JSON (collapsed)
+
+## Frontend files
+
+| File | Content |
+|---|---|
+| `server.js` | Node server: static files, upload to the bucket, workflow calls |
+| `public/index.html`, `public/style.css` | page and styles |
+| `public/js/main.js` | form, start time limits (now … 15 days ahead), polling, restore after F5 |
+| `public/js/api.js` | calls to `/api/analyze` and `/api/status` |
+| `public/js/map.js` | swisstopo map |
+| `public/js/views.js` | result, timeline and warnings |
+| `public/js/dom.js` | small helpers (DOM, time formatting, risk colours) |
 
 ## Updating the Frontend (after changes)
 
