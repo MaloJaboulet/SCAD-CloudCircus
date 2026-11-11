@@ -8,10 +8,14 @@ Set these variables in the container environment. Do not copy `.env` into the im
 
 | Variable | Default | Description |
 | --- | ---: | --- |
-| `R2_ACCESS_KEY_ID` | required | R2 S3 access key ID |
-| `R2_SECRET_ACCESS_KEY` | required | R2 S3 secret access key |
+| `BUCKET_ACCESS_KEY_ID` | required | R2 S3 access key ID |
+| `BUCKET_SECRET_ACCESS_KEY` | required | R2 S3 secret access key |
+| `BUCKET_ENDPOINT` | `https://eb037e13f6220751c377f901494cd028.r2.cloudflarestorage.com` | R2 S3 endpoint |
+| `BUCKET_NAME` | `scad-p04` | R2 bucket name |
 
-The R2 endpoint and bucket name, port, file-size limit, CPU limit, and parse-time estimate values are non-sensitive constants in `server.js`.
+The variable names are the same as in the frontend, so on APPUiO both deployments can use the same `routesafe-bucket` secret.
+
+The port, file-size limit, CPU limit, and parse-time estimate values are non-sensitive constants in `server.js`.
 
 The default estimate is:
 
