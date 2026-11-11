@@ -1,28 +1,65 @@
-const DEFAULT_LIMIT = 100;
+const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 1_000;
 
 export interface WeatherCoordinate {
-	latitude: number;
-	longitude: number;
+	lat: number;
+	lon: number;
+	ele?: number;
+	time: string;
 }
 
 interface GpxCoordinate {
-	lat: number;
-	long: number;
-	elevation: number;
-}
-
-interface GpxInput {
-	coordinates: GpxCoordinate[];
+	lat?: unknown;
+	long?: unknown;
+	elevation?: unknown;
+	ele?: unknown;
+	time?: unknown;
 }
 
 function deduplicate(points: WeatherCoordinate[]): WeatherCoordinate[] {
 	const seen = new Set<string>();
 	return points.filter((point) => {
-		const key = `${point.latitude},${point.longitude}`;
+		const key = `${point.lat},${point.lon}`;
 		if (seen.has(key)) return false;
 		seen.add(key);
 		return true;
+	});
+}
+
+/**
+ * Validates the request body and returns its coordinates.
+ * Throws a descriptive error if the body does not have the expected shape.
+ */
+function parseInput(input: unknown): GpxCoordinate[] {
+	const coords = Array.isArray(input)
+		? input
+		: (input as { coordinates?: unknown } | null)?.coordinates;
+	if (!Array.isArray(coords)) {
+		throw new Error(
+			'Body must be a JSON array of route points.'
+		);
+	}
+	for (const [index, coordinate] of coords.entries()) {
+		const c = coordinate as GpxCoordinate;
+
+		if (typeof c.lat !== 'number' || typeof c.long !== 'number') {
+			throw new Error(`Entry ${index} needs numeric "lat" and "lon".`);
+		}
+		if (typeof c.time !== 'string' || Number.isNaN(Date.parse(`${c.time}Z`))) {
+			throw new Error(`Entry ${index} needs a valid local "time".`);
+		}
+		const elevation = c.elevation ?? c.ele;
+		if (elevation !== undefined && elevation !== null && typeof elevation !== 'number') {
+			throw new Error(`Entry ${index} needs numeric "ele" when provided.`);
+		}
+	}
+	return coords.map((coordinate) => {
+		const c = coordinate as GpxCoordinate;
+		return {
+			...c,
+			long: c.long,
+			elevation: c.elevation ?? c.ele
+		};
 	});
 }
 
@@ -36,9 +73,11 @@ export function subsetCoordinates(input: unknown, limit = DEFAULT_LIMIT): Weathe
 	}
 
 	const points = deduplicate(
-		(input as GpxInput).coordinates.map(({ lat, long }) => ({
-			latitude: lat,
-			longitude: long
+		parseInput(input).map(({ lat, long, elevation, time }) => ({
+			lat: lat as number,
+			lon: long as number,
+			...(elevation !== undefined && elevation !== null ? { ele: elevation as number } : {}),
+			time: time as string
 		}))
 	);
 	if (points.length <= limit) return points;
@@ -68,7 +107,7 @@ export default {
 		try {
 			const input: unknown = await request.json();
 			const limit = Number(new URL(request.url).searchParams.get('limit') ?? DEFAULT_LIMIT);
-			return jsonResponse({ coordinates: subsetCoordinates(input, limit) });
+			return jsonResponse(subsetCoordinates(input, limit));
 		} catch (error) {
 			const message = error instanceof Error ? error.message : 'Invalid JSON body.';
 			return jsonResponse({ error: message }, 400);

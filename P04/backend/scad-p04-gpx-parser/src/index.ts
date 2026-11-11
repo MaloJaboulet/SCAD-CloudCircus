@@ -1,10 +1,13 @@
 import { gpx } from '@tmcw/togeojson';
 import { Document, DOMParser } from '@xmldom/xmldom';
 import haversine from 'haversine-distance';
+import { AwsClient } from 'aws4fetch';
 
 interface Env {
-	GPX_STORAGE_URL: string;
-	GPX_STORAGE_TOKEN: string;
+	R2_ACCOUNT_ID: string; // account ID of the bucket owner
+	R2_BUCKET: string;
+	R2_ACCESS_KEY_ID: string;
+	R2_SECRET_ACCESS_KEY: string;
 }
 
 interface ParseRequest {
@@ -28,6 +31,14 @@ interface Coordinate {
 interface TimedCoordinate extends Coordinate {
 	time: string;
 }
+
+// Approximate bounding box for Switzerland
+const SWITZERLAND_BOUNDS = {
+	minLat: 45.862684,
+	maxLat: 47.8085,
+	minLong: 5.788544,
+	maxLong: 10.796466,
+};
 
 function jsonResponse(body: unknown, status = 200): Response {
 	return new Response(JSON.stringify(body), {
@@ -65,12 +76,18 @@ async function parseRequestPayload(request: Request): Promise<ParseInput | Respo
 	}
 }
 
-function createFileUrl(key: string, storageUrl: string): URL | Response {
-	try {
-		return new URL(key, `${storageUrl.replace(/\/+$/, '')}/`);
-	} catch {
-		return jsonResponse({ error: 'The configured GPX storage URL is invalid.' }, 500);
-	}
+function createR2Client(env: Env): AwsClient {
+	return new AwsClient({
+		accessKeyId: env.R2_ACCESS_KEY_ID,
+		secretAccessKey: env.R2_SECRET_ACCESS_KEY,
+		service: 's3',
+		region: 'auto'
+	});
+}
+
+function createObjectUrl(key: string, env: Env): string {
+	const encodedKey = key.split('/').map(encodeURIComponent).join('/');
+	return `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com/${env.R2_BUCKET}/${encodedKey}`;
 }
 
 function isValidGpx(doc: Document): boolean {
@@ -90,7 +107,6 @@ function isValidGpx(doc: Document): boolean {
 	return tracks > 0 || routes > 0 || waypoints > 0;
 }
 
-
 function extractCoordinates(value: unknown): Coordinate[] {
 	if (!Array.isArray(value)) {
 		return [];
@@ -108,8 +124,13 @@ function extractCoordinates(value: unknown): Coordinate[] {
 }
 
 function validateCoordinates(coordinates: Coordinate[]): Response | null {
+	if (coordinates.length === 0) {
+		return jsonResponse({ valid: false, error: 'No coordinates found in the file.' }, 400);
+	}
+
 	for (let i = 0; i < coordinates.length; i++) {
 		const coordinate = coordinates[i];
+
 		if (!Number.isFinite(coordinate.lat) || coordinate.lat < -90 || coordinate.lat > 90) {
 			return jsonResponse({ valid: false, error: `Entry ${i}: "lat" must be a number between -90 and 90.` }, 400);
 		}
@@ -118,6 +139,19 @@ function validateCoordinates(coordinates: Coordinate[]): Response | null {
 		}
 		if (coordinate.elevation !== null && !Number.isFinite(coordinate.elevation)) {
 			return jsonResponse({ valid: false, error: `Entry ${i}: "elevation" must be a number.` }, 400);
+		}
+
+		// Check if coordinates are within Switzerland's bounding box
+		if (
+			coordinate.lat < SWITZERLAND_BOUNDS.minLat ||
+			coordinate.lat > SWITZERLAND_BOUNDS.maxLat ||
+			coordinate.long < SWITZERLAND_BOUNDS.minLong ||
+			coordinate.long > SWITZERLAND_BOUNDS.maxLong
+		) {
+			return jsonResponse({
+				valid: false,
+				error: `Entry ${i}: Coordinate (${coordinate.lat}, ${coordinate.long}) is outside Switzerland.`
+			}, 400);
 		}
 	}
 	return null;
@@ -142,20 +176,21 @@ function addTimestamps(coordinates: Coordinate[], startTime: string, paceKmh: nu
 }
 
 async function loadGpxText(input: ParseInput, env: Env): Promise<string | Response> {
-	const fileUrlResult = createFileUrl(input.key!, env.GPX_STORAGE_URL);
-	if (fileUrlResult instanceof Response) {
-		return fileUrlResult;
-	}
+	let fileResponse: Response;
 
-	const fileResponse = await fetch(fileUrlResult, {
-		headers: { Authorization: `Bearer ${env.GPX_STORAGE_TOKEN}` }
-	});
+	try {
+		const r2 = createR2Client(env);
+		fileResponse = await r2.fetch(createObjectUrl(input.key!, env));
+	} catch {
+		return jsonResponse({ error: 'The GPX file could not be retrieved.' }, 502);
+	}
 
 	if (fileResponse.status === 404) {
 		return jsonResponse({ error: 'The requested GPX file was not found.' }, 404);
 	}
 
 	if (!fileResponse.ok) {
+		console.error(`R2 request failed with status ${fileResponse.status}`);
 		return jsonResponse({ error: 'The GPX file could not be retrieved.' }, 502);
 	}
 
@@ -186,7 +221,7 @@ export default {
 			const doc = parser.parseFromString(xmlText, 'text/xml');
 
 			if (!isValidGpx(doc)) {
-				return jsonResponse({ valid: false, error: 'The uploaded file is not a valid GPX file.' }, 400);
+				return jsonResponse({ error: 'The uploaded file is not a valid GPX file.' }, 400);
 			}
 
 			const geoJson = gpx(doc);
@@ -202,15 +237,10 @@ export default {
 			const timedCoordinates = addTimestamps(coordinates, payloadResult.startTime, payloadResult.paceKmh);
 
 			return jsonResponse({
-				valid: true,
-				tracks: doc.getElementsByTagName('trk').length,
-				routes: doc.getElementsByTagName('rte').length,
-				waypoints: doc.getElementsByTagName('wpt').length,
-				features: geoJson.features.length,
 				coordinates: timedCoordinates
 			});
 		} catch {
-			return jsonResponse({ valid: false, error: 'The uploaded file is not a valid GPX file.' }, 400);
+			return jsonResponse({ error: 'The uploaded file is not a valid GPX file.' }, 400);
 		}
 	}
 } satisfies ExportedHandler<Env>;

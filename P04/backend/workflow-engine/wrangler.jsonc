@@ -1,0 +1,46 @@
+/**
+ * For more details on how to configure Wrangler, refer to:
+ * https://developers.cloudflare.com/workers/wrangler/configuration/
+ */
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "workflow-engine",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-11-04",
+	"observability": {
+		"enabled": true
+	},
+	"workflows": [
+		{
+			"name": "RouteSafeWorkflow",
+			"binding": "WORKFLOW",
+			"class_name": "RouteSafeWorkflow"
+		}
+	],
+	"upload_source_maps": true,
+	/**
+	 * Endpoints. PARSER_URL and SUBSETTER_URL go through service bindings,
+	 * so only the path matters (the hostname is ignored).
+	 */
+	"vars": {
+		"PARSER_URL": "https://parser/run",
+		"SUBSETTER_URL": "https://subsetter/run",
+		"WEATHER_URL": "https://scad-p04-weather.martiel3.workers.dev/",
+		"FILE_RECEIVER_URL": "https://scad-p04-routesafe-receiver-13072228040.europe-west1.run.app/check",
+		"ANALYZER_URL": "https://scad-p04-risk-analyzer.widmele2.workers.dev",
+		"R2_BUCKET_URL": "https://eb037e13f6220751c377f901494cd028.r2.cloudflarestorage.com/scad-p04",
+	},
+	/**
+	 * Service Bindings (only for Workers in same Cloudflare account).
+	 */
+	"services": [
+		{
+			"binding": "PARSER",
+			"service": "scad-p04-gpx-parser"
+		},
+		{
+			"binding": "SUBSETTER",
+			"service": "scad-p04-gpx-subsetter"
+		}
+	]
+}
