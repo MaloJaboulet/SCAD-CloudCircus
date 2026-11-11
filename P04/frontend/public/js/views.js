@@ -1,5 +1,3 @@
-// Renders the risk analyzer output (see risk-analyzer_usage.md):
-// { count, risk, summary: { risk_label, text, elevated_points, main_concerns }, results: [{ lat, lon, ele?, time, weather, risk, reasons }] }
 import { $, el, svgEl, riskBadge, formatTime, formatDuration, toDate, RISK_COLORS } from "./dom.js";
 
 const max = (values) => Math.max(...values);
@@ -11,9 +9,6 @@ function stat(label, value) {
 	return item;
 }
 
-// ---------------------------------------------------------------
-// Overview: overall risk, summary text, main concerns, key numbers
-// ---------------------------------------------------------------
 export function renderOverview(analysis) {
 	const box = $("overview");
 	const results = analysis.results || [];
@@ -48,9 +43,6 @@ export function renderOverview(analysis) {
 	box.replaceChildren(head, concerns, stats);
 }
 
-// ---------------------------------------------------------------
-// Risk along the route over time (+ elevation, if the points have "ele")
-// ---------------------------------------------------------------
 export function renderTimeline(results) {
 	const box = $("timeline");
 	if (results.length < 2) {
@@ -64,7 +56,6 @@ export function renderTimeline(results) {
 
 	const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Risk and elevation along the route over time" });
 
-	// Elevation area (only if the points carry an elevation)
 	const withEle = results.filter((r) => typeof r.ele === "number");
 	let eleText = "";
 	if (withEle.length >= 2) {
@@ -81,7 +72,6 @@ export function renderTimeline(results) {
 		eleText = Math.round(minE) + "–" + Math.round(maxE) + " m";
 	}
 
-	// Risk strip: one segment per point, up to the next point
 	results.forEach((r, i) => {
 		const start = x(times[i]);
 		const end = i < results.length - 1 ? x(times[i + 1]) : W - PAD;
@@ -104,9 +94,6 @@ export function renderTimeline(results) {
 	box.replaceChildren(svg, axis);
 }
 
-// ---------------------------------------------------------------
-// Warnings: consecutive points with the same risk and reasons are merged into one time range
-// ---------------------------------------------------------------
 function groupWarnings(results) {
 	const groups = [];
 	for (const r of results) {

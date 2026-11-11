@@ -1,5 +1,3 @@
-// Small DOM and formatting helpers
-
 export const $ = (id) => document.getElementById(id);
 
 export function el(tag, className, text) {

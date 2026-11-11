@@ -1,4 +1,3 @@
-// Entry point: form handling, date limits, workflow polling, restore after reload (F5)
 import { $, toInputValue } from "./dom.js";
 import { startAnalysis, fetchStatus } from "./api.js";
 import { initMap, clearMap, renderMap } from "./map.js";
@@ -10,9 +9,7 @@ const STORAGE_KEY = "routesafe.instanceId";
 const POLL_MS = 2000;
 const FINAL_STATES = ["complete", "errored", "terminated"];
 
-// ---------------------------------------------------------------
-// Status + result
-// ---------------------------------------------------------------
+
 function setStatus(text, isError) {
 	const box = $("status");
 	box.textContent = text;
@@ -24,8 +21,6 @@ function clearResults() {
 	clearMap();
 }
 
-// Workflow output: { message, result: <risk analyzer output> }
-// or only { message } if the workflow stopped early (e.g. R1: file too big)
 function renderOutput(output) {
 	renderRaw(output);
 	const analysis = output && output.result;
@@ -45,7 +40,6 @@ function errorText(error) {
 	return typeof error === "string" ? error : error.message || JSON.stringify(error);
 }
 
-// Increased on every new analysis and on "Clear results", so an older polling loop stops
 let currentRun = 0;
 
 // Polls the workflow status until it is finished
@@ -73,9 +67,6 @@ async function follow(id) {
 	}
 }
 
-// ---------------------------------------------------------------
-// Form
-// ---------------------------------------------------------------
 function showError(message) {
 	const box = $("form-error");
 	box.textContent = message;

@@ -1,4 +1,3 @@
-// Map: swisstopo GeoAdmin API (ga + ol are loaded globally by loader.js in index.html)
 import { $, RISK_COLORS } from "./dom.js";
 
 let map = null;

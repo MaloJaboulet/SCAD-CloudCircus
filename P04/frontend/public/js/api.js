@@ -1,5 +1,3 @@
-// Calls to our own server (see server.js), which uploads the file and talks to the workflow
-
 export async function startAnalysis(file, startTime, paceKmh, limitAwareness) {
 	const query = new URLSearchParams({ startTime, paceKmh, limitAwareness });
 	const res = await fetch("/api/analyze?" + query, { method: "POST", body: file });

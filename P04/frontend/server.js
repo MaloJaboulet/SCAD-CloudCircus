@@ -50,7 +50,6 @@ function sendJson(res, status, body) {
 	res.end(JSON.stringify(body));
 }
 
-// Reads the request body, aborts if it is larger than MAX_FILE_BYTES
 async function readBody(req) {
 	const chunks = [];
 	let size = 0;
