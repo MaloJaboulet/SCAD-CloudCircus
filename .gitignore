@@ -168,3 +168,5 @@ target/
 
 # vars file for local development
 .dev.vars
+
+*.db, *.db-wal, *.db-shm
