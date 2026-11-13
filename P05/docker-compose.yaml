@@ -1,0 +1,15 @@
+services:
+    backend:
+        build: ./backend
+        ports:
+            - "3000:3000"
+        volumes:
+            - db-data:/data
+        restart: unless-stopped
+
+    scraper:
+        build: ./scraper
+        restart: unless-stopped
+
+volumes:
+    db-data:
