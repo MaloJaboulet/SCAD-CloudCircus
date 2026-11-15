@@ -9,6 +9,8 @@ services:
 
     scraper:
         build: ./scraper
+        volumes:
+            - db-data:/data
         restart: unless-stopped
 
 volumes:
