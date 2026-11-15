@@ -7,15 +7,15 @@ let failed = 0;
 
 function assert(condition, message) {
     if (condition) {
-        console.log(`${message}`);
+        console.log(`  ✓ ${message}`);
         passed++;
     } else {
-        console.error(`${message}`);
+        console.error(`  ✗ ${message}`);
         failed++;
     }
 }
 
-function request(method, path, body = null) {
+function request(method, path) {
     return new Promise((resolve, reject) => {
         const url = new URL(path, BASE_URL);
         const options = {
@@ -23,9 +23,6 @@ function request(method, path, body = null) {
             port: url.port,
             path: url.pathname,
             method: method,
-            headers: {
-                'Content-Type': 'application/json'
-            }
         };
 
         const req = http.request(options, (res) => {
@@ -43,68 +40,22 @@ function request(method, path, body = null) {
         });
 
         req.on('error', reject);
-        if (body) {
-            req.write(JSON.stringify(body));
-        }
         req.end();
     });
-}
-
-function delay(ms) {
-    return new Promise((r) => setTimeout(r, ms));
 }
 
 async function testHealthCheck() {
     console.log('\n--- Test: GET /health ---');
     const { status, body } = await request('GET', '/health');
     assert(status === 200, `Status is 200 (got ${status})`);
-    assert(body === 'Health check: OK', `Body contains "Health check: OK"`);
-}
-
-async function testInsertPricing() {
-    console.log('\n--- Test: POST /pricing (insert new entry) ---');
-    const entry = {
-        provider: 'AWS',
-        instance_type: 'g4dn.xlarge',
-        gpu_ram: 16,
-        price_usd_h: 0.526,
-        source_url: 'https://aws.amazon.com/ec2/instance-types/',
-        timestamp: new Date().toISOString()
-    };
-
-    const { status, body } = await request('POST', '/pricing', entry);
-    assert(status === 201, `Status is 201 Created (got ${status})`);
-    assert(body && body.message === 'Entry inserted successfully', `Response confirms insertion`);
-}
-
-async function testInsertDuplicate() {
-    console.log('\n--- Test: POST /pricing (duplicate entry) ---');
-    const entry = {
-        provider: 'AWS',
-        instance_type: 'g4dn.xlarge',
-        gpu_ram: 16,
-        price_usd_h: 0.526,
-        source_url: 'https://aws.amazon.com/ec2/instance-types/',
-        timestamp: '2026-11-13T10:00:00.000Z'
-    };
-
-    // Insert first time
-    await request('POST', '/pricing', entry);
-    await delay(100);
-
-    // Insert duplicate
-    const { status, body } = await request('POST', '/pricing', entry);
-    assert(status === 409, `Status is 409 Conflict for duplicate (got ${status})`);
-    assert(body && body.message === 'Entry already exists', `Response confirms duplicate`);
+    assert(body === 'Health check: OK', `Body is "Health check: OK"`);
 }
 
 async function testGetAllPricing() {
     console.log('\n--- Test: GET /pricing (retrieve all) ---');
     const { status, body } = await request('GET', '/pricing');
-		console.log('Response body:', body);
     assert(status === 200, `Status is 200 (got ${status})`);
     assert(Array.isArray(body), `Response body is an array`);
-    assert(body.length > 0, `At least one entry returned (got ${body.length})`);
 
     if (body.length > 0) {
         const first = body[0];
@@ -114,34 +65,8 @@ async function testGetAllPricing() {
         assert(typeof first.price_usd_h === 'number', 'Entry has price_usd_h field');
         assert(typeof first.source_url === 'string', 'Entry has source_url field');
         assert(typeof first.timestamp === 'string', 'Entry has timestamp field');
-    }
-}
-
-async function testMultipleProviders() {
-    console.log('\n--- Test: POST /pricing (multiple providers) ---');
-    const entries = [
-        {
-            provider: 'Azure',
-            instance_type: 'NC6s_v3',
-            gpu_ram: 16,
-            price_usd_h: 3.36,
-            source_url: 'https://azure.microsoft.com/pricing/',
-            timestamp: new Date().toISOString()
-        },
-        {
-            provider: 'AWS',
-            instance_type: 'p3.2xlarge',
-            gpu_ram: 16,
-            price_usd_h: 3.06,
-            source_url: 'https://aws.amazon.com/ec2/instance-types/',
-            timestamp: new Date().toISOString()
-        }
-    ];
-
-    for (const entry of entries) {
-        const { status } = await request('POST', '/pricing', entry);
-        assert(status === 201, `Inserted ${entry.provider} ${entry.instance_type} successfully`);
-        await delay(50);
+    } else {
+        console.log('  ℹ No entries returned (database may be empty — run the scraper first to seed data)');
     }
 }
 
@@ -154,7 +79,7 @@ async function testPricingOrderedByTimestamp() {
         const isSorted = timestamps.every((ts, i) => i === 0 || ts <= timestamps[i - 1]);
         assert(isSorted, 'Results are ordered by timestamp DESC');
     } else {
-        console.log('Skipped: not enough entries to verify ordering');
+        console.log('  ℹ Skipped: not enough entries to verify ordering');
     }
 }
 
@@ -167,11 +92,9 @@ async function run() {
 
     try {
         await testHealthCheck();
-        await testInsertPricing();
-        await testInsertDuplicate();
-        await testMultipleProviders();
         await testGetAllPricing();
         await testPricingOrderedByTimestamp();
+        await testPostPricingRemoved();
     } catch (err) {
         console.error('\nFatal error:', err.message);
         return;
