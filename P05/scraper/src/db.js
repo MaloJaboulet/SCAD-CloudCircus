@@ -1,12 +1,11 @@
-const Database = require('better-sqlite3');
+const { DatabaseSync } = require('node:sqlite');
 const path = require('path');
 
 const DB_PATH = path.join('/data', 'pricing.db');
 
 function initDb() {
-	const db = new Database(DB_PATH);
-	db.pragma('journal_mode = WAL');
-	db.pragma('synchronous = NORMAL');
+	const db = new DatabaseSync(DB_PATH);
+	db.exec('PRAGMA journal_mode = WAL');
 
 	db.exec(`
         CREATE TABLE IF NOT EXISTS gpu_pricing (
@@ -21,13 +20,13 @@ function initDb() {
         )
     `);
 
-	return db;
+	db.close();
 }
 
 function getDb() {
-	const db = new Database(DB_PATH);
-	db.pragma('journal_mode = WAL');
-	db.pragma('synchronous = NORMAL');
+	const db = new DatabaseSync(DB_PATH);
+	db.exec('PRAGMA journal_mode = WAL');
+	db.exec('PRAGMA synchronous = NORMAL');
 	return db;
 }
 
@@ -51,18 +50,21 @@ function insertPricingBatch(entries) {
 		VALUES (:provider, :instance_type, :gpu_ram, :price_usd_h, :source_url, :timestamp)
 	`);
 
-	const insertMany = db.transaction((entries) => {
-		let inserted = 0;
+	db.exec('BEGIN');
+	let inserted = 0;
+	try {
 		for (const entry of entries) {
 			const info = statement.run(entry);
 			if (info.changes === 1) {
 				inserted++;
 			}
 		}
-		return inserted;
-	});
+		db.exec('COMMIT');
+	} catch (e) {
+		db.exec('ROLLBACK');
+		throw e;
+	}
 
-	const inserted = insertMany(entries);
 	db.close();
 	return inserted;
 }

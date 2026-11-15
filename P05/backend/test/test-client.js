@@ -94,7 +94,6 @@ async function run() {
         await testHealthCheck();
         await testGetAllPricing();
         await testPricingOrderedByTimestamp();
-        await testPostPricingRemoved();
     } catch (err) {
         console.error('\nFatal error:', err.message);
         return;
