@@ -1,18 +1,11 @@
-// Data sources of the scraper. Every fetchXxx() function returns rows in the format the
-// backend expects for POST /pricing:
-// { provider, instance_type, gpu_ram, price_usd_h, source_url, timestamp }
-
 // --- Settings ---
 const config = {
-	// Regions that count as "Europe". For every instance type only the cheapest price
-	// across these regions is kept (the backend stores one price per type and run).
 	regions: {
 		azure: ['switzerlandnorth', 'westeurope', 'northeurope'],
 		gcp: ['europe-west6', 'europe-west1', 'europe-west4'] // Zurich, Belgium, Netherlands
 	},
 	delayMs: 1500,
 	userAgent: 'SCAD-P05-Student-Scraper/0.1 (Uni-Projekt)'
-	// API keys must only come from environment variables, never from code or Git.
 };
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -123,7 +116,7 @@ async function loadAzureGpuMemory() {
  * @returns {Promise<Array<{provider: string, instance_type: string, gpu_ram: number,
  *   price_usd_h: number, source_url: string, timestamp: string}>>}
  */
-export async function fetchAzure() {
+async function fetchAzure() {
 	const timestamp = new Date().toISOString();
 	const gpuMemory = await loadAzureGpuMemory();
 
@@ -203,7 +196,7 @@ const GCP_GPU_MEMORY_GB = [
  * @returns {Promise<Array<{provider: string, instance_type: string, gpu_ram: number,
  *   price_usd_h: number, source_url: string, timestamp: string}>>}
  */
-export async function fetchGcp() {
+async function fetchGcp() {
 	const apiKey = process.env.GCP_API_KEY;
 	if (!apiKey) throw new Error('Environment variable GCP_API_KEY is not set');
 
@@ -231,7 +224,6 @@ export async function fetchGcp() {
 			if (!(price > 0)) continue;
 
 			const known = cheapest.get(gpu.model);
-			console.log(gpu.model, '|', sku.description, '|', sku.serviceRegions.join(','), '|', price);
 			if (!known || price < known.price_usd_h) {
 				cheapest.set(gpu.model, {
 					provider: 'gcp',
@@ -249,13 +241,4 @@ export async function fetchGcp() {
 	return [...cheapest.values()];
 }
 
-// --- Computeprices: marketplace = SECONDARY source (mention this in the provenance) ---
-// Example: https://computeprices.com/providers/nebius/gpus/h200
-export async function fetchComputeprices() {
-	const rows = [];
-	// TODO: Read robots.txt and terms of use
-	// TODO: Check in the browser dev tools (Network tab) whether the page loads JSON.
-	//       If yes: fetch that URL with politeFetchJson. If not: parse HTML (e.g. with cheerio).
-	// TODO: Decide which providers/GPUs we want from there
-	return rows;
-}
+module.exports = { fetchAzure, fetchGcp };

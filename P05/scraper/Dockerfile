@@ -1,4 +1,4 @@
-FROM node:22-slim
+FROM node:26-slim
 
 WORKDIR /app
 
@@ -8,4 +8,4 @@ RUN npm install --omit=dev
 COPY src ./src
 
 # Scrape once and exit; the scheduler starts the container again.
-CMD ["node", "src/index.js"]
+CMD ["node", "src/scraper.js"]

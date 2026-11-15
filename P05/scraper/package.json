@@ -1,11 +1,11 @@
 {
   "name": "p05-scraper",
   "version": "0.1.0",
-  "description": "Scraper fuer GPU-Spot-Preise (Azure, AWS, Computeprices)",
-  "type": "module",
-  "main": "src/index.js",
+  "description": "Scraper fuer GPU-Spot-Preise (Azure, Google Cloud)",
+  "type": "commonjs",
+  "main": "src/scraper.js",
   "scripts": {
-    "scrape": "node src/index.js"
+    "scrape": "node src/scraper.js"
   },
   "engines": {
     "node": ">=22"
