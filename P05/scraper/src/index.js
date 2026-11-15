@@ -1,11 +1,8 @@
-// Entry point: scrape every source once, hand each entry to the backend function and exit.
-// The scraper itself never touches the database; that is done by insertPricing().
-// The container is started on a schedule (e.g. an APPUiO CronJob).
-import { fetchAws, fetchAzure, fetchComputeprices } from './sources.js';
+import { fetchAzure, fetchComputeprices, fetchGcp } from './sources.js';
 
 const sources = [
 	{ name: 'azure', fetch: fetchAzure },
-	{ name: 'aws', fetch: fetchAws },
+	{ name: 'gcp', fetch: fetchGcp },
 	{ name: 'computeprices', fetch: fetchComputeprices }
 ];
 

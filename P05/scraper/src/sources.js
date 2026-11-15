@@ -8,11 +8,11 @@ const config = {
 	// across these regions is kept (the backend stores one price per type and run).
 	regions: {
 		azure: ['switzerlandnorth', 'westeurope', 'northeurope'],
-		aws: ['eu-central-2', 'eu-central-1', 'eu-west-1']
+		gcp: ['europe-west6', 'europe-west1', 'europe-west4'] // Zurich, Belgium, Netherlands
 	},
 	delayMs: 1500,
 	userAgent: 'SCAD-P05-Student-Scraper/0.1 (Uni-Projekt)'
-	// AWS credentials must only come from environment variables, never from code or Git.
+	// API keys must only come from environment variables, never from code or Git.
 };
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -32,7 +32,9 @@ async function politeFetch(url, parse, options = {}) {
 		headers: { ...options.headers, 'User-Agent': config.userAgent }
 	});
 	if (!response.ok) {
-		throw new Error(`HTTP error ${response.status} for ${url}`);
+		// Log the URL without query string so that API keys never end up in the logs.
+		const { origin, pathname } = new URL(url);
+		throw new Error(`HTTP error ${response.status} for ${origin}${pathname}`);
 	}
 	const data = await parse(response);
 	await sleep(config.delayMs);
@@ -46,7 +48,7 @@ const politeFetchText = (url, options) => politeFetch(url, (r) => r.text(), opti
 // Azure
 // =====================================================================================
 //
-// Two primary sources are combined:
+// Two sources are combined:
 //  1. Azure Retail Prices API (prices.azure.com): spot prices per VM size. It does NOT
 //     contain GPU memory.
 //  2. Microsoft's official Azure docs (GitHub repo MicrosoftDocs/azure-compute-docs):
@@ -125,29 +127,25 @@ export async function fetchAzure() {
 	const timestamp = new Date().toISOString();
 	const gpuMemory = await loadAzureGpuMemory();
 
-	// instance_type -> row with the lowest price seen so far
 	const cheapest = new Map();
 
 	for (const region of config.regions.azure) {
-		// Server-side filter: spot VMs of the N-series (GPU families NC, ND, NV, ...) in one region.
-		// This keeps the number of result pages small.
 		const filter =
 			`serviceName eq 'Virtual Machines' and armRegionName eq '${region}'` +
 			` and contains(skuName,'Spot') and contains(armSkuName,'Standard_N')`;
 		let url = `${AZURE_URL}?$filter=${encodeURIComponent(filter)}`;
 
-		// The API returns results in pages; "NextPageLink" points to the next one (null on the last).
 		while (url) {
 			const data = await politeFetchJson(url);
 
 			for (const item of data.Items) {
-				if (item.type !== 'Consumption') continue; // skip DevTest duplicates
-				if (item.productName.includes('Windows')) continue; // compare Linux prices only
+				if (item.type !== 'Consumption') continue;
+				if (item.productName.includes('Windows')) continue;
 				if (item.currencyCode !== 'USD' || item.unitOfMeasure !== '1 Hour') continue;
 				if (!(item.retailPrice > 0)) continue;
 
 				const gpuRam = gpuMemory.get(item.armSkuName);
-				if (gpuRam === undefined) continue; // not a GPU size
+				if (gpuRam === undefined) continue;
 
 				const known = cheapest.get(item.armSkuName);
 				if (!known || item.retailPrice < known.price_usd_h) {
@@ -168,16 +166,87 @@ export async function fetchAzure() {
 	return [...cheapest.values()];
 }
 
-// --- AWS: DescribeSpotPriceHistory (probably needs credentials) ---
-// Docs: https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/using-spot-instances-history.html
-export async function fetchAws() {
-	const rows = [];
-	// TODO: Clarify whether we have credentials. Otherwise take AWS prices from Computeprices.
-	// TODO: Add @aws-sdk/client-ec2 to package.json
-	// TODO: One EC2Client per region, DescribeSpotPriceHistoryCommand for GPU instance types,
-	//       ProductDescriptions ['Linux/UNIX'], take the latest price per instance type.
-	//       (DescribeInstanceTypes returns GpuInfo with the GPU memory.)
-	return rows;
+// =====================================================================================
+// Google Cloud
+// =====================================================================================
+//
+// Cloud Billing Catalog API: lists every SKU of a service with its price. Needs an API key
+// in the environment variable GCP_API_KEY.
+// Docs: https://cloud.google.com/billing/v1/how-tos/catalog-api
+
+// Service ID of "Compute Engine" in the Catalog API.
+const GCP_URL = 'https://cloudbilling.googleapis.com/v1/services/6F81-5844-456A/skus';
+
+// Neither the Catalog API nor the Compute Engine API provides GPU memory, so it comes from
+// the GPU table in Google's docs (memory per single GPU):
+// https://docs.cloud.google.com/compute/docs/gpus
+const GCP_GPU_MEMORY_GB = [
+	{ model: 'NVIDIA Vera Rubin VR200', match: /VR200|Vera Rubin/i, gb: 288 },
+	{ model: 'NVIDIA GB300', match: /GB300/i, gb: 279 },
+	{ model: 'NVIDIA GB200', match: /GB200/i, gb: 186 },
+	{ model: 'NVIDIA B200', match: /\bB200\b/i, gb: 180 },
+	{ model: 'NVIDIA H200', match: /H200/i, gb: 141 },
+	{ model: 'NVIDIA H100', match: /H100/i, gb: 80 },
+	{ model: 'NVIDIA A100 80GB', match: /A100 80GB/i, gb: 80 },
+	{ model: 'NVIDIA A100 40GB', match: /A100/i, gb: 40 },
+	{ model: 'NVIDIA RTX PRO 6000', match: /RTX ?PRO ?6000/i, gb: 96 },
+	{ model: 'NVIDIA L4', match: /\bL4\b/i, gb: 24 },
+	{ model: 'NVIDIA T4', match: /\bT4\b/i, gb: 16 },
+	{ model: 'NVIDIA V100', match: /V100/i, gb: 16 },
+	{ model: 'NVIDIA P4', match: /\bP4\b/i, gb: 8 }
+];
+
+/**
+ * Fetches spot prices of Google Cloud GPUs in the configured European regions.
+ * Per GPU model only the cheapest price across all regions is returned.
+ *
+ * @returns {Promise<Array<{provider: string, instance_type: string, gpu_ram: number,
+ *   price_usd_h: number, source_url: string, timestamp: string}>>}
+ */
+export async function fetchGcp() {
+	const apiKey = process.env.GCP_API_KEY;
+	if (!apiKey) throw new Error('Environment variable GCP_API_KEY is not set');
+
+	const timestamp = new Date().toISOString();
+	const cheapest = new Map();
+
+	let pageToken = '';
+	do {
+		const url = `${GCP_URL}?key=${apiKey}&pageSize=5000&pageToken=${pageToken}`;
+		const data = await politeFetchJson(url);
+
+		for (const sku of data.skus ?? []) {
+			if (sku.category?.resourceGroup !== 'GPU') continue;
+			if (sku.category?.usageType !== 'Preemptible') continue;
+			if (/workstation/i.test(sku.description)) continue;
+			if (!sku.serviceRegions?.some((r) => config.regions.gcp.includes(r))) continue;
+
+			const gpu = GCP_GPU_MEMORY_GB.find((g) => g.match.test(sku.description));
+			if (!gpu) continue;
+
+			const expression = sku.pricingInfo?.[0]?.pricingExpression;
+			const unitPrice = expression?.tieredRates?.at(-1)?.unitPrice;
+			if (!unitPrice || unitPrice.currencyCode !== 'USD' || expression.usageUnit !== 'h') continue;
+			const price = Number(unitPrice.units ?? 0) + (unitPrice.nanos ?? 0) / 1e9;
+			if (!(price > 0)) continue;
+
+			const known = cheapest.get(gpu.model);
+			console.log(gpu.model, '|', sku.description, '|', sku.serviceRegions.join(','), '|', price);
+			if (!known || price < known.price_usd_h) {
+				cheapest.set(gpu.model, {
+					provider: 'gcp',
+					instance_type: gpu.model,
+					gpu_ram: gpu.gb,
+					price_usd_h: price,
+					source_url: GCP_URL,
+					timestamp
+				});
+			}
+		}
+		pageToken = data.nextPageToken;
+	} while (pageToken);
+
+	return [...cheapest.values()];
 }
 
 // --- Computeprices: marketplace = SECONDARY source (mention this in the provenance) ---
