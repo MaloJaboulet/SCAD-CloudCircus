@@ -1,14 +1,14 @@
 {
-  "name": "scraper",
-  "version": "1.0.0",
-  "description": "GPU pricing scraper",
+  "name": "p05-scraper",
+  "version": "0.1.0",
+  "description": "Scraper fuer GPU-Spot-Preise (Azure, Google Cloud)",
+  "type": "commonjs",
   "main": "src/scraper.js",
   "scripts": {
-    "start": "node src/scraper.js"
+    "scrape": "node src/scraper.js"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "type": "commonjs",
+  "engines": {
+    "node": ">=22"
+  },
   "dependencies": {}
 }
