@@ -33,3 +33,4 @@ How to run, build and publish: [deployment.md](deployment.md)
 - Container images (Docker Hub):
   - https://hub.docker.com/r/martiel3/scad-p05-scraper
   - https://hub.docker.com/r/martiel3/scad-p05-backend
+  - https://hub.docker.com/r/martiel3/scad-p05-frontend

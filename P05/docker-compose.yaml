@@ -7,6 +7,16 @@ services:
             - db-data:/data
         restart: unless-stopped
 
+    frontend:
+        build: ./frontend
+        ports:
+            - "8080:8080"
+        environment:
+            BACKEND_URL: http://backend:3000
+        depends_on:
+            - backend
+        restart: unless-stopped
+
     scraper:
         build: ./scraper
         env_file:
