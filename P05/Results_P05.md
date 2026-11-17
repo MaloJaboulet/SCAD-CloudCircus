@@ -22,7 +22,8 @@ Entries are only appended, so the price history is kept.
 
 - **Scraper** container: fetches the prices once and appends them to the SQLite database `/data/pricing.db` (meant to run daily).
 - **Backend** container: serves the database via `GET /pricing`.
-- Both mount the same volume `/data`. Google Cloud needs an API key (`GCP_API_KEY`).
+- **Frontend** container: displays a table with the scraped data
+- Backend and Scraper mount the same volume `/data`. Google Cloud needs an API key (`GCP_API_KEY`).
 
 How to run, build and publish: [deployment.md](deployment.md)
 
