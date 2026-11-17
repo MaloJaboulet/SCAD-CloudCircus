@@ -1,0 +1,83 @@
+[
+	{
+		"id": 1,
+		"provider": "gcp",
+		"instance_type": "NVIDIA B200",
+		"gpu_ram": 180,
+		"price_usd_h": 1.7399,
+		"source_url": "https://cloudbilling.googleapis.com/v1/services/6F81-5844-456A/skus",
+		"timestamp": "2026-11-17T13:24:38.014Z"
+	},
+	{
+		"id": 2,
+		"provider": "gcp",
+		"instance_type": "NVIDIA A100 40GB",
+		"gpu_ram": 40,
+		"price_usd_h": 0.3398,
+		"source_url": "https://cloudbilling.googleapis.com/v1/services/6F81-5844-456A/skus",
+		"timestamp": "2026-11-17T13:24:38.014Z"
+	},
+	{
+		"id": 3,
+		"provider": "gcp",
+		"instance_type": "NVIDIA H100",
+		"gpu_ram": 80,
+		"price_usd_h": 1.2442,
+		"source_url": "https://cloudbilling.googleapis.com/v1/services/6F81-5844-456A/skus",
+		"timestamp": "2026-11-17T13:24:38.014Z"
+	},
+	{
+		"id": 4,
+		"provider": "gcp",
+		"instance_type": "NVIDIA T4",
+		"gpu_ram": 16,
+		"price_usd_h": 0.073,
+		"source_url": "https://cloudbilling.googleapis.com/v1/services/6F81-5844-456A/skus",
+		"timestamp": "2026-11-17T13:24:38.014Z"
+	},
+	{
+		"id": 5,
+		"provider": "gcp",
+		"instance_type": "NVIDIA A100 80GB",
+		"gpu_ram": 80,
+		"price_usd_h": 0.3893,
+		"source_url": "https://cloudbilling.googleapis.com/v1/services/6F81-5844-456A/skus",
+		"timestamp": "2026-11-17T13:24:38.014Z"
+	},
+	{
+		"id": 6,
+		"provider": "gcp",
+		"instance_type": "NVIDIA L4",
+		"gpu_ram": 24,
+		"price_usd_h": 0.3515,
+		"source_url": "https://cloudbilling.googleapis.com/v1/services/6F81-5844-456A/skus",
+		"timestamp": "2026-11-17T13:24:38.014Z"
+	},
+	{
+		"id": 7,
+		"provider": "gcp",
+		"instance_type": "NVIDIA P4",
+		"gpu_ram": 8,
+		"price_usd_h": 0.1864,
+		"source_url": "https://cloudbilling.googleapis.com/v1/services/6F81-5844-456A/skus",
+		"timestamp": "2026-11-17T13:24:38.014Z"
+	},
+	{
+		"id": 8,
+		"provider": "gcp",
+		"instance_type": "NVIDIA H200",
+		"gpu_ram": 141,
+		"price_usd_h": 6.145,
+		"source_url": "https://cloudbilling.googleapis.com/v1/services/6F81-5844-456A/skus",
+		"timestamp": "2026-11-17T13:24:38.014Z"
+	},
+	{
+		"id": 9,
+		"provider": "gcp",
+		"instance_type": "NVIDIA V100",
+		"gpu_ram": 16,
+		"price_usd_h": 0.3125,
+		"source_url": "https://cloudbilling.googleapis.com/v1/services/6F81-5844-456A/skus",
+		"timestamp": "2026-11-17T13:24:38.014Z"
+	}
+]
