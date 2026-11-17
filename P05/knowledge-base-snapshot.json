@@ -1,5 +1,491 @@
 [
 	{
+		"id": 109,
+		"provider": "gcp",
+		"instance_type": "NVIDIA B200",
+		"gpu_ram": 180,
+		"price_usd_h": 1.7399,
+		"source_url": "https://cloudbilling.googleapis.com/v1/services/6F81-5844-456A/skus",
+		"timestamp": "2026-11-17T14:18:09.984Z"
+	},
+	{
+		"id": 110,
+		"provider": "gcp",
+		"instance_type": "NVIDIA A100 40GB",
+		"gpu_ram": 40,
+		"price_usd_h": 0.3398,
+		"source_url": "https://cloudbilling.googleapis.com/v1/services/6F81-5844-456A/skus",
+		"timestamp": "2026-11-17T14:18:09.984Z"
+	},
+	{
+		"id": 111,
+		"provider": "gcp",
+		"instance_type": "NVIDIA H100",
+		"gpu_ram": 80,
+		"price_usd_h": 1.2442,
+		"source_url": "https://cloudbilling.googleapis.com/v1/services/6F81-5844-456A/skus",
+		"timestamp": "2026-11-17T14:18:09.984Z"
+	},
+	{
+		"id": 112,
+		"provider": "gcp",
+		"instance_type": "NVIDIA T4",
+		"gpu_ram": 16,
+		"price_usd_h": 0.073,
+		"source_url": "https://cloudbilling.googleapis.com/v1/services/6F81-5844-456A/skus",
+		"timestamp": "2026-11-17T14:18:09.984Z"
+	},
+	{
+		"id": 113,
+		"provider": "gcp",
+		"instance_type": "NVIDIA A100 80GB",
+		"gpu_ram": 80,
+		"price_usd_h": 0.3893,
+		"source_url": "https://cloudbilling.googleapis.com/v1/services/6F81-5844-456A/skus",
+		"timestamp": "2026-11-17T14:18:09.984Z"
+	},
+	{
+		"id": 114,
+		"provider": "gcp",
+		"instance_type": "NVIDIA L4",
+		"gpu_ram": 24,
+		"price_usd_h": 0.3515,
+		"source_url": "https://cloudbilling.googleapis.com/v1/services/6F81-5844-456A/skus",
+		"timestamp": "2026-11-17T14:18:09.984Z"
+	},
+	{
+		"id": 115,
+		"provider": "gcp",
+		"instance_type": "NVIDIA P4",
+		"gpu_ram": 8,
+		"price_usd_h": 0.1864,
+		"source_url": "https://cloudbilling.googleapis.com/v1/services/6F81-5844-456A/skus",
+		"timestamp": "2026-11-17T14:18:09.984Z"
+	},
+	{
+		"id": 116,
+		"provider": "gcp",
+		"instance_type": "NVIDIA H200",
+		"gpu_ram": 141,
+		"price_usd_h": 6.145,
+		"source_url": "https://cloudbilling.googleapis.com/v1/services/6F81-5844-456A/skus",
+		"timestamp": "2026-11-17T14:18:09.984Z"
+	},
+	{
+		"id": 117,
+		"provider": "gcp",
+		"instance_type": "NVIDIA V100",
+		"gpu_ram": 16,
+		"price_usd_h": 0.3125,
+		"source_url": "https://cloudbilling.googleapis.com/v1/services/6F81-5844-456A/skus",
+		"timestamp": "2026-11-17T14:18:09.984Z"
+	},
+	{
+		"id": 64,
+		"provider": "azure",
+		"instance_type": "Standard_NC6s_v3",
+		"gpu_ram": 16,
+		"price_usd_h": 0.610764,
+		"source_url": "https://prices.azure.com/api/retail/prices",
+		"timestamp": "2026-11-17T14:17:26.530Z"
+	},
+	{
+		"id": 65,
+		"provider": "azure",
+		"instance_type": "Standard_NC72ds_xl_RTXPRO6000BSE_v6",
+		"gpu_ram": 48,
+		"price_usd_h": 0.747886,
+		"source_url": "https://prices.azure.com/api/retail/prices",
+		"timestamp": "2026-11-17T14:17:26.530Z"
+	},
+	{
+		"id": 66,
+		"provider": "azure",
+		"instance_type": "Standard_NV36adms_A10_v5",
+		"gpu_ram": 24,
+		"price_usd_h": 1.002355,
+		"source_url": "https://prices.azure.com/api/retail/prices",
+		"timestamp": "2026-11-17T14:17:26.530Z"
+	},
+	{
+		"id": 67,
+		"provider": "azure",
+		"instance_type": "Standard_NC12s_v3",
+		"gpu_ram": 32,
+		"price_usd_h": 1.221528,
+		"source_url": "https://prices.azure.com/api/retail/prices",
+		"timestamp": "2026-11-17T14:17:26.530Z"
+	},
+	{
+		"id": 68,
+		"provider": "azure",
+		"instance_type": "Standard_NC24rs_v3",
+		"gpu_ram": 64,
+		"price_usd_h": 2.687177,
+		"source_url": "https://prices.azure.com/api/retail/prices",
+		"timestamp": "2026-11-17T14:17:26.530Z"
+	},
+	{
+		"id": 69,
+		"provider": "azure",
+		"instance_type": "Standard_NC24s_v3",
+		"gpu_ram": 64,
+		"price_usd_h": 2.442871,
+		"source_url": "https://prices.azure.com/api/retail/prices",
+		"timestamp": "2026-11-17T14:17:26.530Z"
+	},
+	{
+		"id": 70,
+		"provider": "azure",
+		"instance_type": "Standard_ND96isr_H100_v5",
+		"gpu_ram": 640,
+		"price_usd_h": 23.620397,
+		"source_url": "https://prices.azure.com/api/retail/prices",
+		"timestamp": "2026-11-17T14:17:26.530Z"
+	},
+	{
+		"id": 71,
+		"provider": "azure",
+		"instance_type": "Standard_NC96ads_A100_v4",
+		"gpu_ram": 320,
+		"price_usd_h": 3.258024,
+		"source_url": "https://prices.azure.com/api/retail/prices",
+		"timestamp": "2026-11-17T14:17:26.530Z"
+	},
+	{
+		"id": 72,
+		"provider": "azure",
+		"instance_type": "Standard_NV12s_v3",
+		"gpu_ram": 8,
+		"price_usd_h": 0.223608,
+		"source_url": "https://prices.azure.com/api/retail/prices",
+		"timestamp": "2026-11-17T14:17:26.530Z"
+	},
+	{
+		"id": 73,
+		"provider": "azure",
+		"instance_type": "Standard_NC24ads_A100_v4",
+		"gpu_ram": 80,
+		"price_usd_h": 0.814598,
+		"source_url": "https://prices.azure.com/api/retail/prices",
+		"timestamp": "2026-11-17T14:17:26.530Z"
+	},
+	{
+		"id": 74,
+		"provider": "azure",
+		"instance_type": "Standard_NC288ds_xl_RTXPRO6000BSE_v6",
+		"gpu_ram": 192,
+		"price_usd_h": 2.906904,
+		"source_url": "https://prices.azure.com/api/retail/prices",
+		"timestamp": "2026-11-17T14:17:26.530Z"
+	},
+	{
+		"id": 75,
+		"provider": "azure",
+		"instance_type": "Standard_NV24s_v3",
+		"gpu_ram": 16,
+		"price_usd_h": 0.447216,
+		"source_url": "https://prices.azure.com/api/retail/prices",
+		"timestamp": "2026-11-17T14:17:26.530Z"
+	},
+	{
+		"id": 76,
+		"provider": "azure",
+		"instance_type": "Standard_NC80adis_H100_v5",
+		"gpu_ram": 188,
+		"price_usd_h": 3.09577,
+		"source_url": "https://prices.azure.com/api/retail/prices",
+		"timestamp": "2026-11-17T14:17:26.530Z"
+	},
+	{
+		"id": 77,
+		"provider": "azure",
+		"instance_type": "Standard_NC144ds_xl_RTXPRO6000BSE_v6",
+		"gpu_ram": 96,
+		"price_usd_h": 1.68593,
+		"source_url": "https://prices.azure.com/api/retail/prices",
+		"timestamp": "2026-11-17T14:17:26.530Z"
+	},
+	{
+		"id": 78,
+		"provider": "azure",
+		"instance_type": "Standard_NV48s_v3",
+		"gpu_ram": 32,
+		"price_usd_h": 0.894062,
+		"source_url": "https://prices.azure.com/api/retail/prices",
+		"timestamp": "2026-11-17T14:17:26.530Z"
+	},
+	{
+		"id": 79,
+		"provider": "azure",
+		"instance_type": "Standard_NV18ads_A10_v5",
+		"gpu_ram": 12,
+		"price_usd_h": 0.354816,
+		"source_url": "https://prices.azure.com/api/retail/prices",
+		"timestamp": "2026-11-17T14:17:26.530Z"
+	},
+	{
+		"id": 80,
+		"provider": "azure",
+		"instance_type": "Standard_NC48ads_A100_v4",
+		"gpu_ram": 160,
+		"price_usd_h": 1.629012,
+		"source_url": "https://prices.azure.com/api/retail/prices",
+		"timestamp": "2026-11-17T14:17:26.530Z"
+	},
+	{
+		"id": 81,
+		"provider": "azure",
+		"instance_type": "Standard_NV6ads_A10_v5",
+		"gpu_ram": 4,
+		"price_usd_h": 0.100716,
+		"source_url": "https://prices.azure.com/api/retail/prices",
+		"timestamp": "2026-11-17T14:17:26.530Z"
+	},
+	{
+		"id": 82,
+		"provider": "azure",
+		"instance_type": "Standard_ND96amsr_A100_v4",
+		"gpu_ram": 80,
+		"price_usd_h": 10.551811,
+		"source_url": "https://prices.azure.com/api/retail/prices",
+		"timestamp": "2026-11-17T14:17:26.530Z"
+	},
+	{
+		"id": 83,
+		"provider": "azure",
+		"instance_type": "Standard_NC36ds_xl_RTXPRO6000BSE_v6",
+		"gpu_ram": 24,
+		"price_usd_h": 0.381058,
+		"source_url": "https://prices.azure.com/api/retail/prices",
+		"timestamp": "2026-11-17T14:17:26.530Z"
+	},
+	{
+		"id": 84,
+		"provider": "azure",
+		"instance_type": "Standard_NC40ads_H100_v5",
+		"gpu_ram": 94,
+		"price_usd_h": 1.547885,
+		"source_url": "https://prices.azure.com/api/retail/prices",
+		"timestamp": "2026-11-17T14:17:26.530Z"
+	},
+	{
+		"id": 85,
+		"provider": "azure",
+		"instance_type": "Standard_NV72ads_A10_v5",
+		"gpu_ram": 48,
+		"price_usd_h": 1.445875,
+		"source_url": "https://prices.azure.com/api/retail/prices",
+		"timestamp": "2026-11-17T14:17:26.530Z"
+	},
+	{
+		"id": 86,
+		"provider": "azure",
+		"instance_type": "Standard_NV36ads_A10_v5",
+		"gpu_ram": 24,
+		"price_usd_h": 0.709632,
+		"source_url": "https://prices.azure.com/api/retail/prices",
+		"timestamp": "2026-11-17T14:17:26.530Z"
+	},
+	{
+		"id": 87,
+		"provider": "azure",
+		"instance_type": "Standard_NV12ads_A10_v5",
+		"gpu_ram": 8,
+		"price_usd_h": 0.201432,
+		"source_url": "https://prices.azure.com/api/retail/prices",
+		"timestamp": "2026-11-17T14:17:26.530Z"
+	},
+	{
+		"id": 88,
+		"provider": "azure",
+		"instance_type": "Standard_NCC40ads_H100_v5",
+		"gpu_ram": 94,
+		"price_usd_h": 1.64472,
+		"source_url": "https://prices.azure.com/api/retail/prices",
+		"timestamp": "2026-11-17T14:17:26.530Z"
+	},
+	{
+		"id": 89,
+		"provider": "azure",
+		"instance_type": "Standard_ND40rs_v2",
+		"gpu_ram": 256,
+		"price_usd_h": 5.086805,
+		"source_url": "https://prices.azure.com/api/retail/prices",
+		"timestamp": "2026-11-17T14:17:26.530Z"
+	},
+	{
+		"id": 90,
+		"provider": "azure",
+		"instance_type": "Standard_NV12ads_V710_v5",
+		"gpu_ram": 12,
+		"price_usd_h": 0.24024,
+		"source_url": "https://prices.azure.com/api/retail/prices",
+		"timestamp": "2026-11-17T14:17:26.530Z"
+	},
+	{
+		"id": 91,
+		"provider": "azure",
+		"instance_type": "Standard_NV32as_v4",
+		"gpu_ram": 16,
+		"price_usd_h": 0.413398,
+		"source_url": "https://prices.azure.com/api/retail/prices",
+		"timestamp": "2026-11-17T14:17:26.530Z"
+	},
+	{
+		"id": 92,
+		"provider": "azure",
+		"instance_type": "Standard_NC16as_T4_v3",
+		"gpu_ram": 16,
+		"price_usd_h": 0.41857,
+		"source_url": "https://prices.azure.com/api/retail/prices",
+		"timestamp": "2026-11-17T14:17:26.530Z"
+	},
+	{
+		"id": 93,
+		"provider": "azure",
+		"instance_type": "Standard_NV4ads_V710_v5",
+		"gpu_ram": 4,
+		"price_usd_h": 0.080018,
+		"source_url": "https://prices.azure.com/api/retail/prices",
+		"timestamp": "2026-11-17T14:17:26.530Z"
+	},
+	{
+		"id": 94,
+		"provider": "azure",
+		"instance_type": "Standard_NV8ads_V710_v5",
+		"gpu_ram": 8,
+		"price_usd_h": 0.160222,
+		"source_url": "https://prices.azure.com/api/retail/prices",
+		"timestamp": "2026-11-17T14:17:26.530Z"
+	},
+	{
+		"id": 95,
+		"provider": "azure",
+		"instance_type": "Standard_NV8as_v4",
+		"gpu_ram": 4,
+		"price_usd_h": 0.103303,
+		"source_url": "https://prices.azure.com/api/retail/prices",
+		"timestamp": "2026-11-17T14:17:26.530Z"
+	},
+	{
+		"id": 96,
+		"provider": "azure",
+		"instance_type": "Standard_NC64as_T4_v3",
+		"gpu_ram": 64,
+		"price_usd_h": 1.513651,
+		"source_url": "https://prices.azure.com/api/retail/prices",
+		"timestamp": "2026-11-17T14:17:26.530Z"
+	},
+	{
+		"id": 97,
+		"provider": "azure",
+		"instance_type": "Standard_NV28adms_V710_v5",
+		"gpu_ram": 24,
+		"price_usd_h": 0.576576,
+		"source_url": "https://prices.azure.com/api/retail/prices",
+		"timestamp": "2026-11-17T14:17:26.530Z"
+	},
+	{
+		"id": 98,
+		"provider": "azure",
+		"instance_type": "Standard_NV4as_v4",
+		"gpu_ram": 2,
+		"price_usd_h": 0.051744,
+		"source_url": "https://prices.azure.com/api/retail/prices",
+		"timestamp": "2026-11-17T14:17:26.530Z"
+	},
+	{
+		"id": 99,
+		"provider": "azure",
+		"instance_type": "Standard_NV24ads_V710_v5",
+		"gpu_ram": 24,
+		"price_usd_h": 0.48048,
+		"source_url": "https://prices.azure.com/api/retail/prices",
+		"timestamp": "2026-11-17T14:17:26.530Z"
+	},
+	{
+		"id": 100,
+		"provider": "azure",
+		"instance_type": "Standard_NV16as_v4",
+		"gpu_ram": 8,
+		"price_usd_h": 0.206606,
+		"source_url": "https://prices.azure.com/api/retail/prices",
+		"timestamp": "2026-11-17T14:17:26.530Z"
+	},
+	{
+		"id": 101,
+		"provider": "azure",
+		"instance_type": "Standard_NG16ads_V620_v1",
+		"gpu_ram": 16,
+		"price_usd_h": 0.305105,
+		"source_url": "https://prices.azure.com/api/retail/prices",
+		"timestamp": "2026-11-17T14:17:26.530Z"
+	},
+	{
+		"id": 102,
+		"provider": "azure",
+		"instance_type": "Standard_ND96asr_v4",
+		"gpu_ram": 320,
+		"price_usd_h": 7.676005,
+		"source_url": "https://prices.azure.com/api/retail/prices",
+		"timestamp": "2026-11-17T14:17:26.530Z"
+	},
+	{
+		"id": 103,
+		"provider": "azure",
+		"instance_type": "Standard_NC8as_T4_v3",
+		"gpu_ram": 16,
+		"price_usd_h": 0.261372,
+		"source_url": "https://prices.azure.com/api/retail/prices",
+		"timestamp": "2026-11-17T14:17:26.530Z"
+	},
+	{
+		"id": 104,
+		"provider": "azure",
+		"instance_type": "Standard_NC4as_T4_v3",
+		"gpu_ram": 16,
+		"price_usd_h": 0.183085,
+		"source_url": "https://prices.azure.com/api/retail/prices",
+		"timestamp": "2026-11-17T14:17:26.530Z"
+	},
+	{
+		"id": 105,
+		"provider": "azure",
+		"instance_type": "Standard_NG32ads_V620_v1",
+		"gpu_ram": 32,
+		"price_usd_h": 0.61021,
+		"source_url": "https://prices.azure.com/api/retail/prices",
+		"timestamp": "2026-11-17T14:17:26.530Z"
+	},
+	{
+		"id": 106,
+		"provider": "azure",
+		"instance_type": "Standard_NG8ads_V620_v1",
+		"gpu_ram": 8,
+		"price_usd_h": 0.152645,
+		"source_url": "https://prices.azure.com/api/retail/prices",
+		"timestamp": "2026-11-17T14:17:26.530Z"
+	},
+	{
+		"id": 107,
+		"provider": "azure",
+		"instance_type": "Standard_ND96isr_MI300X_v5",
+		"gpu_ram": 1535,
+		"price_usd_h": 10.64448,
+		"source_url": "https://prices.azure.com/api/retail/prices",
+		"timestamp": "2026-11-17T14:17:26.530Z"
+	},
+	{
+		"id": 108,
+		"provider": "azure",
+		"instance_type": "Standard_ND96isr_H200_v5",
+		"gpu_ram": 1128,
+		"price_usd_h": 101.76,
+		"source_url": "https://prices.azure.com/api/retail/prices",
+		"timestamp": "2026-11-17T14:17:26.530Z"
+	},
+	{
 		"id": 55,
 		"provider": "gcp",
 		"instance_type": "NVIDIA B200",

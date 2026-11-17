@@ -18,7 +18,17 @@ Entries are only appended, so the price history is kept.
 - Regions: Europe (Zurich, West/North Europe, Belgium, Netherlands). Per offer the cheapest region is stored.
 - Linux spot prices only.
 
-## Running
+## Architecture
 
-The scraper runs once per day as a container and hands the entries to the backend.
-Google Cloud needs an API key in the environment variable `GCP_API_KEY`.
+- **Scraper** container: fetches the prices once and appends them to the SQLite database `/data/pricing.db` (meant to run daily).
+- **Backend** container: serves the database via `GET /pricing`.
+- Both mount the same volume `/data`. Google Cloud needs an API key (`GCP_API_KEY`).
+
+How to run, build and publish: [deployment.md](deployment.md)
+
+## Deliverables
+
+- Snapshot of the knowledge base: [knowledge-base-snapshot.json](knowledge-base-snapshot.json)
+- Container images (Docker Hub):
+  - https://hub.docker.com/r/martiel3/scad-p05-scraper
+  - https://hub.docker.com/r/martiel3/scad-p05-backend
