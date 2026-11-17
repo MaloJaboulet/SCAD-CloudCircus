@@ -1,9 +1,10 @@
 FROM node:26-slim
-LABEL authors="malo"
 
 WORKDIR /app
 COPY package*.json ./
-RUN npm install
+RUN npm install --omit=dev
+
 COPY src ./src
 
-ENTRYPOINT ["node", "src/scraper.js"]
+# Scrape once and exit; the scheduler starts the container again.
+CMD ["node", "src/scraper.js"]

@@ -9,6 +9,9 @@ services:
 
     scraper:
         build: ./scraper
+        env_file:
+            - path: ./scraper/.env
+              required: false
         volumes:
             - db-data:/data
 
