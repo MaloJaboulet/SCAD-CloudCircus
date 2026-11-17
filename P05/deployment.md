@@ -54,12 +54,15 @@ From `/P05`:
 ```bash
 docker build -t martiel3/scad-p05-scraper:latest scraper
 docker build -t martiel3/scad-p05-backend:latest backend
+docker build -t martiel3/scad-p05-frontend:latest frontend
 docker login
 docker push martiel3/scad-p05-scraper:latest
 docker push martiel3/scad-p05-backend:latest
+docker push martiel3/scad-p05-frontend:latest
 ```
 
 Images:
 
 - https://hub.docker.com/r/martiel3/scad-p05-scraper
 - https://hub.docker.com/r/martiel3/scad-p05-backend
+- https://hub.docker.com/r/martiel3/scad-p05-frontend
