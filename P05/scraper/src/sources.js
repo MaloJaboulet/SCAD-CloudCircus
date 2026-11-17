@@ -13,6 +13,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 /**
  * Polite HTTP GET: sends a User-Agent, fails on non-2xx responses and waits
  * `config.delayMs` after every request so that we never hammer a server.
+ * On 429 (rate limit) it waits (Retry-After header or 30 s, 60 s, 90 s) and retries up to 3 times.
  *
  * @param {string} url - URL to request.
  * @param {(response: Response) => Promise<any>} parse - How to read the body (json/text).
@@ -20,10 +21,18 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
  * @returns {Promise<any>} The parsed response body.
  */
 async function politeFetch(url, parse, options = {}) {
-	const response = await fetch(url, {
-		...options,
-		headers: { ...options.headers, 'User-Agent': config.userAgent }
-	});
+	let response;
+	for (let attempt = 1; ; attempt++) {
+		response = await fetch(url, {
+			...options,
+			headers: { ...options.headers, 'User-Agent': config.userAgent }
+		});
+		if (response.status !== 429 || attempt > 3) break;
+
+		const waitSeconds = Number(response.headers.get('retry-after')) || attempt * 30;
+		console.log(`Rate limited (429), retrying in ${waitSeconds} s`);
+		await sleep(waitSeconds * 1000);
+	}
 	if (!response.ok) {
 		// Log the URL without query string so that API keys never end up in the logs.
 		const { origin, pathname } = new URL(url);
