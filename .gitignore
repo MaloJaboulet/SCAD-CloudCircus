@@ -170,3 +170,5 @@ target/
 .dev.vars
 
 *.db, *.db-wal, *.db-shm
+
+.spin/

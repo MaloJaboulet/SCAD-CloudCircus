@@ -1,0 +1,9 @@
+{
+	// Guard: src/core must run in Node AND in Wasm (Spin).
+	// Without Node types, any use of process, Buffer or node:* fails the typecheck.
+	"extends": "./tsconfig.json",
+	"compilerOptions": {
+		"types": []
+	},
+	"include": ["src/core"]
+}
