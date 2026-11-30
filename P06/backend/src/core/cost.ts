@@ -10,9 +10,15 @@ const PRICES = {
 
 /** Rough monthly cost of keeping a dataset in RAM and searching it. */
 export function estimateCost(stored: Measurement, search: Measurement | undefined, a = defaultAssumptions): CostEstimate {
-	const seconds = a.months * 30 * 24 * 3600;
-	const gib = (stored.storedBytes + (search?.peakExtraBytes ?? 0)) / 1024 ** 3;
-	const searchSeconds = ((search?.durationMs ?? 0) / 1000) * a.searchesPerDay * 30 * a.months;
+	const DAYS_PER_MONTH = 30;
+	const HOURS_PER_DAY = 24;
+	const SECONDS_PER_HOUR = 3600;
+	const KIB = 1024;
+	const MILLISECONDS_PER_SECOND = 1000;
+	const seconds = a.months * DAYS_PER_MONTH * HOURS_PER_DAY * SECONDS_PER_HOUR;
+	const bytesPerGib = KIB ** 3;
+	const gib = (stored.storedBytes + (search?.peakExtraBytes ?? 0)) / bytesPerGib;
+	const searchSeconds = ((search?.durationMs ?? 0) / MILLISECONDS_PER_SECOND) * a.searchesPerDay * DAYS_PER_MONTH * a.months;
 	return {
 		chfPerMonth: gib * seconds * PRICES.chfPerGiBSecond + searchSeconds * PRICES.chfPerVcpuSecond,
 		assumptions: a,

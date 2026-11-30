@@ -44,13 +44,10 @@ Environment (container): `PORT`, `METRICS_URL`, `WASM_URL` (enables the flavour 
 
 ## API
 
-| Method | Path                    | Body                                            |
-| ------ | ----------------------- | ----------------------------------------------- |
-| GET    | `/health`               |                                                 |
-| GET    | `/configs`              |                                                 |
-| POST   | `/datasets`             | `{ "text": "...", "codecId": "gzip-9" }`        |
-| GET    | `/datasets/:id`         | (includes cost estimate)                        |
-| DELETE | `/datasets/:id`         |                                                 |
-| POST   | `/datasets/:id/search`  | `{ "pattern": "ana", "mode": "substring" }`     |
+TODO: define the endpoints
+
+| Method | Path     | Body |
+|--------|----------|------|
+| GET    | /example | -    |
 
 Codecs that are not implemented yet return `501`.
