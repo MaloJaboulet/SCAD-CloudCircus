@@ -1,0 +1,27 @@
+{
+	"name": "ramageddon-backend",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.core.json",
+		"build:node": "esbuild src/main.node.ts --bundle --platform=node --format=esm --target=node22 --outfile=dist/server.js",
+		"build:wasm": "esbuild src/main.spin.ts --bundle --platform=neutral --format=esm --outfile=dist/spin-bundle.js && j2w -i dist/spin-bundle.js -o dist/backend.wasm",
+		"build": "npm run build:node && npm run build:wasm",
+		"start": "node dist/server.js",
+		"dev": "npm run build:node && node --watch dist/server.js",
+		"spin": "npm run build:wasm && spin up"
+	},
+	"dependencies": {
+		"@hono/node-server": "2.1.11",
+		"@spinframework/wasi-http-proxy": "2.0.0",
+		"fflate": "0.8.3",
+		"hono": "4.13.22"
+	},
+	"devDependencies": {
+		"@spinframework/build-tools": "2.1.3",
+		"@types/node": "22.20.7",
+		"esbuild": "0.28.2",
+		"typescript": "7.0.2"
+	}
+}

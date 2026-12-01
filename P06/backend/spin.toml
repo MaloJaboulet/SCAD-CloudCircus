@@ -1,0 +1,15 @@
+spin_manifest_version = 2
+
+[application]
+name = "ramageddon-backend"
+version = "0.1.0"
+
+[[trigger.http]]
+route = "/..."
+component = "backend"
+
+[component.backend]
+source = "dist/backend.wasm"
+exclude_files = ["**/node_modules"]
+# Needed as soon as metric events are sent to the metrics service, e.g. "https://*.run.app"
+allowed_outbound_hosts = []
