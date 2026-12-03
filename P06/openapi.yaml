@@ -1,0 +1,795 @@
+openapi: 3.0.3
+info:
+  title: RAMageddon-Safe Analytics API
+  version: 1.0.0
+  description: 'SCAD P06 "RAMageddon-Safe Analytics App" by Group 8.'
+tags:
+  - name: Data
+  - name: Configuration
+  - name: Metrics
+  - name: Cost
+  - name: System
+security:
+  - ApiKeyAuth: []
+paths:
+  /health:
+    get:
+      tags: [System]
+      operationId: getHealth
+      summary: Liveness and readiness check
+      security: []
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+  /status:
+    get:
+      tags: [System]
+      operationId: getStatus
+      summary: Current configuration and size statistics
+      responses:
+        '200':
+          description: Current status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StorageStatus'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /configurations:
+    get:
+      tags: [Configuration]
+      operationId: listConfigurations
+      summary: List supported compression configurations
+      description: >
+        Returns the preset configurations offered by this service instance,
+        including their search capabilities.
+      responses:
+        '200':
+          description: Supported configurations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ConfigurationOption'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /algorithms:
+    get:
+      tags: [Configuration]
+      operationId: listAlgorithms
+      summary: List supported conventional compression algorithms and their levels
+      description: >
+        Use this to find the valid `level` range for each `algorithm` before
+        selecting a `conventional` configuration.
+      responses:
+        '200':
+          description: Supported algorithms
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Algorithm'
+              example:
+                - name: gzip
+                  minLevel: 1
+                  maxLevel: 9
+                  defaultLevel: 6
+                - name: zstd
+                  minLevel: 1
+                  maxLevel: 22
+                  defaultLevel: 3
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /configuration:
+    get:
+      tags: [Configuration]
+      operationId: getConfiguration
+      summary: Get the active compression configuration
+      responses:
+        '200':
+          description: Active configuration
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompressionConfig'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    put:
+      tags: [Configuration]
+      operationId: reconfigure
+      summary: Change the compression configuration
+      description: >
+        Re-encodes all stored data with the new configuration. Temporarily
+        requires additional memory; the used amount is reported in the result.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompressionConfig'
+            example:
+              mode: searchable
+              searchable:
+                technique: fm-index
+      responses:
+        '200':
+          description: Data re-encoded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReconfigureResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /records:
+    post:
+      tags: [Data]
+      operationId: ingestRecords
+      summary: Append text records
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IngestRequest'
+            example:
+              records:
+                - "2026-11-01 INFO service started"
+                - "2026-11-01 ERROR out of memory"
+      responses:
+        '201':
+          description: Records stored
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IngestResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '413':
+          description: Payload or resulting data size exceeds the configured memory limit
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    delete:
+      tags: [Data]
+      operationId: clearRecords
+      summary: Delete all stored records and free their memory
+      responses:
+        '204':
+          description: All records deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /search:
+    post:
+      tags: [Data]
+      operationId: search
+      summary: Search for a substring or regular expression
+      description: >
+        With a `searchable` configuration, substring search runs directly on the
+        compressed data (`decompressionRequired` is false). Regex search may be
+        restricted for some configurations; in that case 422 is returned.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SearchRequest'
+            example:
+              pattern: "out of memory"
+              patternType: substring
+              caseSensitive: true
+              limit: 100
+      responses:
+        '200':
+          description: Search result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /count:
+    post:
+      tags: [Data]
+      operationId: countMatches
+      summary: Count matches of a pattern without returning them
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatternQuery'
+            example:
+              pattern: ERROR
+              patternType: substring
+      responses:
+        '200':
+          description: Count result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CountResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /cost:
+    get:
+      tags: [Cost]
+      operationId: getCost
+      summary: Cost and performance report for the current configuration
+      description: >
+        Uses the stored cost assumptions unless overridden by query parameters.
+      parameters:
+        - name: storageDurationDays
+          in: query
+          description: Override the assumed storage duration in days
+          schema:
+            type: integer
+            minimum: 1
+        - name: searchesPerDay
+          in: query
+          description: Override the assumed number of searches per day
+          schema:
+            type: number
+            minimum: 0
+      responses:
+        '200':
+          description: Cost report
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CostReport'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /cost/assumptions:
+    get:
+      tags: [Cost]
+      operationId: getCostAssumptions
+      summary: Get the stored pricing and usage assumptions
+      responses:
+        '200':
+          description: Current assumptions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CostAssumptions'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    put:
+      tags: [Cost]
+      operationId: updateCostAssumptions
+      summary: Replace the stored pricing and usage assumptions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CostAssumptions'
+      responses:
+        '200':
+          description: Assumptions stored
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CostAssumptions'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /cost/estimate:
+    post:
+      tags: [Cost]
+      operationId: estimateCosts
+      summary: Compare the cost of several configurations (what-if)
+      description: >
+        Estimates what each listed configuration would cost for the currently
+        stored data (or a hypothetical raw size), without changing any data.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CostEstimateRequest'
+            example:
+              configurations:
+                - mode: none
+                - mode: conventional
+                  conventional:
+                    algorithm: zstd
+                    level: 9
+                - mode: searchable
+                  searchable:
+                    technique: fm-index
+      responses:
+        '200':
+          description: One cost item per requested configuration
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CostReport'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /metrics:
+    get:
+      tags: [Metrics]
+      operationId: aggregateMetrics
+      summary: Aggregate recorded size and runtime metrics
+      parameters:
+        - name: operation
+          in: query
+          description: Restrict to one operation type
+          schema:
+            $ref: '#/components/schemas/OperationType'
+        - name: mode
+          in: query
+          description: Restrict to one compression mode
+          schema:
+            $ref: '#/components/schemas/CompressionMode'
+        - name: groupBy
+          in: query
+          description: Dimension to group the result by
+          schema:
+            type: string
+            enum: [none, operation, mode, algorithm]
+            default: none
+        - name: from
+          in: query
+          description: Only include metrics at or after this time
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          description: Only include metrics before this time
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          description: Aggregated metrics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MetricsAggregate'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+  responses:
+    BadRequest:
+      description: Malformed request
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: Missing or invalid API key
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unprocessable:
+      description: >
+        Request is well-formed but not supported, e.g. invalid configuration
+        combination or a regex search on a configuration that restricts it
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Problem:
+      type: object
+      description: Error details (RFC 7807)
+      required: [title, status]
+      properties:
+        type:
+          type: string
+          description: URI reference identifying the problem type
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [UP, DOWN]
+        version:
+          type: string
+    CompressionMode:
+      type: string
+      enum: [none, conventional, searchable, computable]
+    OperationType:
+      type: string
+      enum: [ingest, search, count, reconfigure]
+    PatternType:
+      type: string
+      enum: [substring, regex]
+    AlgorithmName:
+      type: string
+      enum: [gzip, zstd, lz4, brotli, bzip2, xz]
+    Algorithm:
+      type: object
+      description: A conventional compression algorithm and the levels it supports
+      required: [name, minLevel, maxLevel, defaultLevel]
+      properties:
+        name:
+          $ref: '#/components/schemas/AlgorithmName'
+        minLevel:
+          type: integer
+          minimum: 0
+          description: Lowest supported compression level (fastest, largest output)
+        maxLevel:
+          type: integer
+          minimum: 0
+          description: Highest supported compression level (slowest, smallest output)
+        defaultLevel:
+          type: integer
+          minimum: 0
+          description: Level used when none is specified; lies between minLevel and maxLevel
+    ConventionalOptions:
+      type: object
+      required: [algorithm, level]
+      properties:
+        algorithm:
+          $ref: '#/components/schemas/AlgorithmName'
+        level:
+          type: integer
+          minimum: 0
+          maximum: 22
+          description: >
+            Compression level; must lie within minLevel and maxLevel of the
+            chosen algorithm as reported by `GET /algorithms`.
+    SearchableOptions:
+      type: object
+      required: [technique]
+      properties:
+        technique:
+          type: string
+          enum: [fm-index, compressed-suffix-array, other]
+    CompressionConfig:
+      type: object
+      required: [mode]
+      description: >
+        `conventional` is required when mode is `conventional`; `searchable` is
+        required when mode is `searchable` or `computable`. For `none` both
+        must be omitted.
+      properties:
+        mode:
+          $ref: '#/components/schemas/CompressionMode'
+        conventional:
+          $ref: '#/components/schemas/ConventionalOptions'
+        searchable:
+          $ref: '#/components/schemas/SearchableOptions'
+    ConfigurationOption:
+      type: object
+      required: [label, configuration, supportsSubstringSearch, supportsRegexSearch, requiresDecompressionForSearch]
+      properties:
+        label:
+          type: string
+          example: zstd level 5
+        configuration:
+          $ref: '#/components/schemas/CompressionConfig'
+        supportsSubstringSearch:
+          type: boolean
+        supportsRegexSearch:
+          type: boolean
+        requiresDecompressionForSearch:
+          type: boolean
+    StorageStatus:
+      type: object
+      required: [configuration, recordCount, rawSizeBytes, storedSizeBytes, reservedTemporaryBytes]
+      properties:
+        configuration:
+          $ref: '#/components/schemas/CompressionConfig'
+        recordCount:
+          type: integer
+          format: int64
+        rawSizeBytes:
+          type: integer
+          format: int64
+          description: Size of the data if stored uncompressed
+        storedSizeBytes:
+          type: integer
+          format: int64
+          description: Size of the data as stored in RAM
+        compressionRatio:
+          type: number
+          description: rawSizeBytes divided by storedSizeBytes
+        reservedTemporaryBytes:
+          type: integer
+          format: int64
+          description: Extra RAM that must be reserved for decompression-based operations
+        updatedAt:
+          type: string
+          format: date-time
+    IngestRequest:
+      type: object
+      required: [records]
+      properties:
+        records:
+          type: array
+          minItems: 1
+          items:
+            type: string
+    ExecutionInfo:
+      type: object
+      required: [durationMs, decompressionRequired]
+      properties:
+        durationMs:
+          type: number
+        decompressionRequired:
+          type: boolean
+          description: Whether the data had to be decompressed to answer
+        peakTemporaryMemoryBytes:
+          type: integer
+          format: int64
+          description: Peak additional RAM used during the operation
+        strategy:
+          type: string
+          description: Execution strategy used, e.g. direct-on-compressed or decompress-then-scan
+    IngestResult:
+      type: object
+      required: [ingestedRecords, rawBytes, storedBytes, execution]
+      properties:
+        ingestedRecords:
+          type: integer
+          format: int64
+        rawBytes:
+          type: integer
+          format: int64
+        storedBytes:
+          type: integer
+          format: int64
+        execution:
+          $ref: '#/components/schemas/ExecutionInfo'
+    ReconfigureResult:
+      type: object
+      required: [status, execution]
+      properties:
+        status:
+          $ref: '#/components/schemas/StorageStatus'
+        execution:
+          $ref: '#/components/schemas/ExecutionInfo'
+    PatternQuery:
+      type: object
+      required: [pattern]
+      properties:
+        pattern:
+          type: string
+          minLength: 1
+        patternType:
+          $ref: '#/components/schemas/PatternType'
+        caseSensitive:
+          type: boolean
+          default: true
+    SearchRequest:
+      allOf:
+        - $ref: '#/components/schemas/PatternQuery'
+        - type: object
+          properties:
+            limit:
+              type: integer
+              minimum: 1
+              maximum: 10000
+              default: 100
+              description: Maximum number of matches to return
+    Match:
+      type: object
+      required: [recordId, offset]
+      properties:
+        recordId:
+          type: integer
+          format: int64
+        offset:
+          type: integer
+          format: int64
+          description: Character offset of the match within the record
+        snippet:
+          type: string
+          description: Optional text around the match
+    SearchResult:
+      type: object
+      required: [pattern, patternType, matchCount, matches, truncated, execution]
+      properties:
+        pattern:
+          type: string
+        patternType:
+          $ref: '#/components/schemas/PatternType'
+        matchCount:
+          type: integer
+          format: int64
+        matches:
+          type: array
+          items:
+            $ref: '#/components/schemas/Match'
+        truncated:
+          type: boolean
+          description: True if more matches exist than were returned
+        execution:
+          $ref: '#/components/schemas/ExecutionInfo'
+    CountResult:
+      type: object
+      required: [matchCount, execution]
+      properties:
+        matchCount:
+          type: integer
+          format: int64
+        execution:
+          $ref: '#/components/schemas/ExecutionInfo'
+    CostAssumptions:
+      type: object
+      required: [currency, region, storageDurationDays, searchesPerDay, ramPricePerGbMonth, cpuPricePerVcpuHour]
+      properties:
+        currency:
+          type: string
+          default: CHF
+        region:
+          type: string
+          default: zurich
+        storageDurationDays:
+          type: integer
+          minimum: 1
+          default: 30
+        searchesPerDay:
+          type: number
+          minimum: 0
+          default: 5
+        ramPricePerGbMonth:
+          type: number
+          minimum: 0
+          description: Price of one GB of RAM per month in the given currency
+        cpuPricePerVcpuHour:
+          type: number
+          minimum: 0
+          description: Price of one vCPU hour in the given currency
+        pricingSource:
+          type: string
+          description: Where the prices come from (e.g. provider price list, date)
+    CostEstimateRequest:
+      type: object
+      required: [configurations]
+      properties:
+        rawSizeBytes:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Hypothetical uncompressed data size; if omitted, the size of the currently stored data is used
+        configurations:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/CompressionConfig'
+        assumptions:
+          $ref: '#/components/schemas/CostAssumptions'
+    CostItem:
+      type: object
+      required: [configuration, storedBytes, reservedTemporaryBytes, peakMemoryBytes, memoryCost, computeCost, totalCost]
+      properties:
+        configuration:
+          $ref: '#/components/schemas/CompressionConfig'
+        storedBytes:
+          type: integer
+          format: int64
+        reservedTemporaryBytes:
+          type: integer
+          format: int64
+        peakMemoryBytes:
+          type: integer
+          format: int64
+        compressionRatio:
+          type: number
+        avgSearchDurationMs:
+          type: number
+        memoryCost:
+          type: number
+        computeCost:
+          type: number
+        totalCost:
+          type: number
+    CostReport:
+      type: object
+      required: [currency, assumptions, items]
+      properties:
+        currency:
+          type: string
+        assumptions:
+          $ref: '#/components/schemas/CostAssumptions'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CostItem'
+        cheapestIndex:
+          type: integer
+          minimum: 0
+          description: Index into items of the cheapest configuration
+    DurationStats:
+      type: object
+      required: [avg, p50, p95, max]
+      properties:
+        avg:
+          type: number
+        p50:
+          type: number
+        p95:
+          type: number
+        max:
+          type: number
+    MetricGroup:
+      type: object
+      required: [key, count, durationMs]
+      properties:
+        key:
+          type: object
+          additionalProperties:
+            type: string
+          description: Values of the grouping dimension (empty if groupBy is none)
+        count:
+          type: integer
+          format: int64
+        durationMs:
+          $ref: '#/components/schemas/DurationStats'
+        rawBytesProcessed:
+          type: integer
+          format: int64
+        storedBytes:
+          type: integer
+          format: int64
+        decompressionCount:
+          type: integer
+          format: int64
+          description: Number of operations that required decompression
+        peakTemporaryMemoryBytes:
+          type: integer
+          format: int64
+    MetricsAggregate:
+      type: object
+      required: [groups]
+      properties:
+        from:
+          type: string
+          format: date-time
+        to:
+          type: string
+          format: date-time
+        groups:
+          type: array
+          items:
+            $ref: '#/components/schemas/MetricGroup'
