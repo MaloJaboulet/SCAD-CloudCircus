@@ -172,3 +172,4 @@ target/
 *.db, *.db-wal, *.db-shm
 
 .spin/
+/P06/backend/src/core/api.gen.ts
