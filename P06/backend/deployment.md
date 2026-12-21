@@ -70,19 +70,33 @@ P06/
 
 ## Running locally
 
-With Docker Desktop running, from `P06`:
+With Docker Desktop running, run these commands from the repository root in PowerShell.
+The WASM service can run by itself; it answers locally until a Docker backend URL is configured.
+If `backend-wasm` already exists, use `docker start backend-wasm` if it is stopped instead of rerunning
+`docker run`; remove and recreate it only when you intend to replace that container.
 
-```bash
-docker build -f backend/Dockerfile.wasm -t backend-wasm .
-docker build -f backend/Dockerfile.node -t backend-docker .
+```powershell
+docker build -f P06\backend\Dockerfile.wasm -t backend-wasm:local P06
+docker run -d --name backend-wasm -p 8080:8080 backend-wasm:local
+curl.exe -i http://127.0.0.1:8080/health
+```
 
-# Docker backend on port 8081, WASM backend on 8080 forwarding to it
-docker run -d --name backend-docker -p 8081:8080 backend-docker
-docker run -d --name backend-wasm -p 8080:8080 \
-  -e SPIN_VARIABLE_DOCKER_BACKEND_URL=http://host.docker.internal:8081 backend-wasm
+For the full local switch, run both containers. WASM listens on port 8080 and forwards to
+the Node container on port 8081 when it is healthy. Stop/remove an existing standalone `backend-wasm`
+first if it already occupies port 8080.
 
-curl -i http://localhost:8080/status    # X-Served-By: docker (wasm while backend-docker is stopped)
-docker stop backend-docker              # the next request is answered by wasm again
+```powershell
+docker build -f P06\backend\Dockerfile.node -t backend-docker:local P06
+docker build -f P06\backend\Dockerfile.wasm -t backend-wasm:local P06
+
+docker run -d --name backend-docker -p 8081:8080 backend-docker:local
+docker run -d --name backend-wasm -p 8080:8080 `
+  -e SPIN_VARIABLE_DOCKER_BACKEND_URL=http://host.docker.internal:8081 `
+  backend-wasm:local
+
+curl.exe -i http://127.0.0.1:8080/health
+curl.exe -i http://127.0.0.1:8080/status
+docker stop backend-docker # subsequent requests are answered by WASM
 ```
 
 Only the hosts in `allowed_outbound_hosts` in `spin.toml` can be called from the WASM container
@@ -90,53 +104,220 @@ Only the hosts in `allowed_outbound_hosts` in `spin.toml` can be called from the
 
 ## Deploying to Google Cloud
 
-Placeholders: `PROJECT_ID`, region `europe-west6` (as in `openapi.yaml`), Artifact Registry repository `scad`.
+Cloud Run backend services require IAM authentication. The API Gateway URL remains the
+client-facing endpoint and continues to enforce `X-API-Key`; callers cannot bypass that check by
+calling either Cloud Run URL directly. Leave Cloud Run ingress at its default `all` so API Gateway
+can reach the backends; the Cloud Run URLs are network-reachable, but IAM rejects requests without
+an authorized identity. The API Gateway endpoint itself remains externally reachable.
 
-### 1. Push the images
+Prerequisites: `gcloud` and Docker are installed, you are authenticated to Google Cloud, and the
+Artifact Registry repository `scad`, API `scad-p06-gateway`, and gateway `p06-gateway` already exist.
+The deploying account needs permission to push images, deploy Cloud Run services, update service IAM
+policies, create API configs/update the gateway, and act as the service accounts below. Run commands
+from the repository root in one PowerShell session; later steps reuse the variables from step 1.
+Cloud Run and API Gateway use separate locations: `europe-west6` is valid for Cloud Run, but not for
+API Gateway. Set `$GatewayRegion` to the location of the existing gateway; API Gateway currently
+supports `europe-west1` and `europe-west2` in Europe.
 
-From `P06`:
+### 1. Set project values and create service identities
 
-```bash
-gcloud auth configure-docker europe-west6-docker.pkg.dev
-REPO=europe-west6-docker.pkg.dev/PROJECT_ID/scad
+Use separate identities so each caller can invoke only its next service in the request path:
 
-docker build --platform linux/amd64 -f backend/Dockerfile.wasm -t $REPO/backend-wasm:latest .
-docker build --platform linux/amd64 -f backend/Dockerfile.node -t $REPO/backend-docker:latest .
-docker push $REPO/backend-wasm:latest
-docker push $REPO/backend-docker:latest
+| Identity | Assigned to | Invoker permission |
+|---|---|---|
+| `backend-docker-runtime` | Node Cloud Run service | None required |
+| `backend-wasm-runtime` | WASM Cloud Run service | `backend-docker` only |
+| `api-gateway-backend` | API Gateway API config | `backend-wasm` only |
+
+Create the accounts once. If an account already exists, skip its create command and reuse it.
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$ProjectId = 'scad-p06'
+$Region = 'europe-west6' # Cloud Run and Artifact Registry
+$GatewayRegion = 'europe-west1' # Must match the existing API Gateway's location
+$ApiId = 'scad-p06-gateway'
+$GatewayId = 'scad-p06-gateway'
+$RegistryHost = "${Region}-docker.pkg.dev"
+$ImageRoot = "$RegistryHost/$ProjectId/scad"
+$DockerRuntimeSa = "backend-docker-runtime@$ProjectId.iam.gserviceaccount.com"
+$WasmRuntimeSa = "backend-wasm-runtime@$ProjectId.iam.gserviceaccount.com"
+$GatewayBackendSa = "api-gateway-backend@$ProjectId.iam.gserviceaccount.com"
+
+gcloud config set project $ProjectId
+gcloud auth configure-docker $RegistryHost --quiet
+
+gcloud iam service-accounts create backend-docker-runtime `
+  --project $ProjectId --display-name 'Cloud Run Node runtime'
+gcloud iam service-accounts create backend-wasm-runtime `
+  --project $ProjectId --display-name 'Cloud Run WASM runtime'
+gcloud iam service-accounts create api-gateway-backend `
+  --project $ProjectId --display-name 'API Gateway backend caller'
 ```
 
-### 2. Deploy `backend-docker` (private)
+The account running these commands must have `roles/iam.serviceAccountUser` on all three accounts
+to attach them to Cloud Run services or the API config. Grant this role to the deployer if it is not
+already available through existing IAM policy.
 
-```bash
-gcloud run deploy backend-docker --image $REPO/backend-docker:latest \
-  --region europe-west6 --no-allow-unauthenticated --cpu-boost
+### 2. Build and push both images
+
+```powershell
+docker build --platform linux/amd64 -f P06\backend\Dockerfile.wasm -t "$ImageRoot/backend-wasm:latest" P06
+docker build --platform linux/amd64 -f P06\backend\Dockerfile.node -t "$ImageRoot/backend-docker:latest" P06
+docker push "$ImageRoot/backend-wasm:latest"
+docker push "$ImageRoot/backend-docker:latest"
 ```
 
-### 3. Deploy `backend-wasm` (private, called only by the gateway)
+### 3. Deploy the private Node backend
 
-```bash
-DOCKER_URL=$(gcloud run services describe backend-docker --region europe-west6 --format 'value(status.url)')
+`--no-allow-unauthenticated` keeps unauthenticated callers out. The WASM runtime identity is the
+only identity granted permission to invoke this service.
 
-gcloud run deploy backend-wasm --image $REPO/backend-wasm:latest \
-  --region europe-west6 --no-allow-unauthenticated \
-  --set-env-vars SPIN_VARIABLE_DOCKER_BACKEND_URL=$DOCKER_URL,SPIN_VARIABLE_DOCKER_AUTH=gcp
+```powershell
+gcloud run deploy backend-docker `
+  --image "$ImageRoot/backend-docker:latest" `
+  --region $Region --project $ProjectId `
+  --service-account $DockerRuntimeSa `
+  --no-allow-unauthenticated
 
-# backend-wasm runs as the default compute service account: allow it to call backend-docker
-gcloud run services add-iam-policy-binding backend-docker --region europe-west6 \
-  --member serviceAccount:PROJECT_NUMBER-compute@developer.gserviceaccount.com --role roles/run.invoker
+gcloud run services add-iam-policy-binding backend-docker `
+  --region $Region --project $ProjectId `
+  --member "serviceAccount:$WasmRuntimeSa" `
+  --role roles/run.invoker
+
+$DockerUrl = (gcloud run services describe backend-docker `
+  --region $Region --project $ProjectId --format='value(status.url)').Trim()
 ```
 
-If the URL of `backend-wasm` changes, update `x-google-api-management.backends.backend-wasm.address` in `openapi.yaml`.
+### 4. Deploy the private WASM backend
 
-### 4. Update API Gateway
+Set proxy authentication to `gcp`. The proxy gets an ID token from the Cloud Run metadata server
+with `$DockerUrl` as its audience, then sends it when probing and forwarding to Node.
 
-The gateway checks `X-API-Key` and only knows `backend-wasm`. Its service account needs `roles/run.invoker` on `backend-wasm`.
+```powershell
+gcloud run deploy backend-wasm `
+  --image "$ImageRoot/backend-wasm:latest" `
+  --region $Region --project $ProjectId `
+  --service-account $WasmRuntimeSa `
+  --no-allow-unauthenticated `
+  --set-env-vars "SPIN_VARIABLE_DOCKER_BACKEND_URL=$DockerUrl,SPIN_VARIABLE_DOCKER_AUTH=gcp"
 
-```bash
-gcloud api-gateway api-configs create p06-config-$(date +%s) --api=p06-api \
-  --openapi-spec=openapi.yaml --backend-auth-service-account=GATEWAY_SA@PROJECT_ID.iam.gserviceaccount.com
-gcloud api-gateway gateways update p06-gateway --api=p06-api --api-config=<new config id> --location=europe-west6
+$WasmUrl = (gcloud run services describe backend-wasm `
+  --region $Region --project $ProjectId --format='value(status.url)').Trim()
+Write-Host "backend-wasm URL: $WasmUrl"
+
+gcloud run services add-iam-policy-binding backend-wasm `
+  --region $Region --project $ProjectId `
+  --member "serviceAccount:$GatewayBackendSa" `
+  --role roles/run.invoker
+```
+
+### 5. Point API Gateway at the private WASM service
+
+In `P06/openapi.yaml`, set `x-google-api-management.backends.backend-wasm.address` to the exact
+`$WasmUrl` printed in step 4. Create a new API config using the gateway backend identity, then deploy
+that config to the existing gateway:
+
+```powershell
+$ConfigId = "p06-config-$([DateTimeOffset]::UtcNow.ToUnixTimeSeconds())"
+gcloud api-gateway api-configs create $ConfigId `
+  --api $ApiId --project $ProjectId `
+  --openapi-spec P06\openapi.yaml `
+  --backend-auth-service-account $GatewayBackendSa
+gcloud api-gateway gateways update $GatewayId `
+  --api $ApiId --api-config $ConfigId `
+  --location $GatewayRegion --project $ProjectId
+```
+
+The API config's backend-auth service account sends the ID token that Cloud Run requires. Its
+`roles/run.invoker` grant is scoped to `backend-wasm`; the WASM runtime identity's grant is scoped to
+`backend-docker`.
+
+### 6. Verify access
+
+Check both service IAM policies. Neither should grant `roles/run.invoker` to `allUsers` or
+`allAuthenticatedUsers`; remove any such existing binding before considering the deployment private.
+Also check for project-level invoker grants to these public principals, since inherited IAM grants
+can make a service callable despite a private service-level policy.
+
+```powershell
+gcloud run services get-iam-policy backend-wasm --region $Region --project $ProjectId
+gcloud run services get-iam-policy backend-docker --region $Region --project $ProjectId
+```
+
+Unauthenticated direct requests to both Cloud Run URLs should return `403`. The gateway's health
+route is configured without an API key in `P06/openapi.yaml` and should return `200`; other routes
+continue to require `X-API-Key`.
+
+```powershell
+curl.exe -i "$WasmUrl/health"
+curl.exe -i "$DockerUrl/health"
+$GatewayHost = (gcloud api-gateway gateways describe $GatewayId `
+  --location $GatewayRegion --project $ProjectId --format='value(defaultHostname)').Trim()
+curl.exe -i "https://$GatewayHost/health"
+```
+
+If the gateway update reports `Location ... is not found or access is unauthorized`, first confirm
+that `$GatewayRegion` is a supported API Gateway location and matches the existing gateway's location;
+do not use the Cloud Run `$Region` for this command. If the location is valid, confirm that the active
+`gcloud` account has `apigateway.gateways.update` permission (included in `roles/apigateway.editor`
+and `roles/apigateway.admin`) on `$ProjectId` and that `$GatewayId` exists in that project.
+
+When migrating services deployed with the earlier public instructions, expect a brief period when
+the existing API Gateway config may receive `403` responses while the private backends and
+authenticated API config are rolled out. After the new config is active, inspect each service policy
+and remove any existing `allUsers` or `allAuthenticatedUsers` invoker binding. Run only the removal
+commands for bindings that are present:
+
+```powershell
+gcloud run services remove-iam-policy-binding backend-wasm `
+  --region $Region --project $ProjectId --member allUsers --role roles/run.invoker
+gcloud run services remove-iam-policy-binding backend-docker `
+  --region $Region --project $ProjectId --member allUsers --role roles/run.invoker
+gcloud run services remove-iam-policy-binding backend-wasm `
+  --region $Region --project $ProjectId --member allAuthenticatedUsers --role roles/run.invoker
+gcloud run services remove-iam-policy-binding backend-docker `
+  --region $Region --project $ProjectId --member allAuthenticatedUsers --role roles/run.invoker
+```
+
+### Quick redeploy after code changes
+
+After the initial deployment, reuse the variables from step 1 in the same PowerShell session. These
+commands rebuild and push both images, then roll out new Cloud Run revisions while retaining the
+private service identities and proxy configuration. The existing IAM bindings remain in place, so
+you do not need to recreate the service accounts or update API Gateway unless its backend URL or
+configuration has changed.
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$ProjectId = 'scad-p06'
+$Region = 'europe-west6' # Cloud Run and Artifact Registry
+$GatewayRegion = 'europe-west1' # Must match the existing API Gateway's location
+$ApiId = 'scad-p06-gateway'
+$GatewayId = 'scad-p06-gateway'
+$RegistryHost = "${Region}-docker.pkg.dev"
+$ImageRoot = "$RegistryHost/$ProjectId/scad"
+$DockerRuntimeSa = "backend-docker-runtime@$ProjectId.iam.gserviceaccount.com"
+$WasmRuntimeSa = "backend-wasm-runtime@$ProjectId.iam.gserviceaccount.com"
+$GatewayBackendSa = "api-gateway-backend@$ProjectId.iam.gserviceaccount.com"
+
+docker build --platform linux/amd64 -f P06\backend\Dockerfile.wasm -t "$ImageRoot/backend-wasm:latest" P06
+docker build --platform linux/amd64 -f P06\backend\Dockerfile.node -t "$ImageRoot/backend-docker:latest" P06
+docker push "$ImageRoot/backend-wasm:latest"
+docker push "$ImageRoot/backend-docker:latest"
+
+gcloud run deploy backend-docker `
+  --image "$ImageRoot/backend-docker:latest" `
+  --region $Region --project $ProjectId `
+  --service-account $DockerRuntimeSa `
+  --no-allow-unauthenticated
+
+gcloud run deploy backend-wasm `
+  --image "$ImageRoot/backend-wasm:latest" `
+  --region $Region --project $ProjectId `
+  --service-account $WasmRuntimeSa `
+  --no-allow-unauthenticated `
+  --set-env-vars "SPIN_VARIABLE_DOCKER_BACKEND_URL=$DockerUrl,SPIN_VARIABLE_DOCKER_AUTH=gcp"
 ```
 
 ## Known warning
