@@ -134,8 +134,8 @@ Create the accounts once. If an account already exists, skip its create command 
 ```powershell
 $ErrorActionPreference = 'Stop'
 $ProjectId = 'scad-p06'
-$Region = 'europe-west6' # Cloud Run and Artifact Registry
-$GatewayRegion = 'europe-west1' # Must match the existing API Gateway's location
+$Region = 'europe-west6'
+$GatewayRegion = 'europe-west1'
 $ApiId = 'scad-p06-gateway'
 $GatewayId = 'scad-p06-gateway'
 $RegistryHost = "${Region}-docker.pkg.dev"
@@ -291,8 +291,8 @@ configuration has changed.
 ```powershell
 $ErrorActionPreference = 'Stop'
 $ProjectId = 'scad-p06'
-$Region = 'europe-west6' # Cloud Run and Artifact Registry
-$GatewayRegion = 'europe-west1' # Must match the existing API Gateway's location
+$Region = 'europe-west6'
+$GatewayRegion = 'europe-west1'
 $ApiId = 'scad-p06-gateway'
 $GatewayId = 'scad-p06-gateway'
 $RegistryHost = "${Region}-docker.pkg.dev"
