@@ -1,26 +1,47 @@
-import type { CostAssumptions, CostEstimate, Measurement } from './types';
+import type { CompressionConfig, CostAssumptions, CostItem, CostReport } from './types';
 
-export const defaultAssumptions: CostAssumptions = { months: 1, searchesPerDay: 5 };
+const BYTES_PER_GB = 1e9;
+const DAYS_PER_MONTH = 30;
+const MS_PER_HOUR = 3_600_000;
 
-// TODO: real Cloud Run prices for europe-west6 (Zurich), with source link
-const PRICES = {
-	chfPerGiBSecond: 0,
-	chfPerVcpuSecond: 0,
+// TODO: real Cloud Run prices for europe-west6 (Zurich), fill in pricingSource
+export const defaultAssumptions: CostAssumptions = {
+	currency: 'CHF',
+	region: 'zurich',
+	storageDurationDays: 30,
+	searchesPerDay: 5,
+	ramPricePerGbMonth: 0,
+	cpuPricePerVcpuHour: 0,
 };
 
-/** Rough monthly cost of keeping a dataset in RAM and searching it. */
-export function estimateCost(stored: Measurement, search: Measurement | undefined, a = defaultAssumptions): CostEstimate {
-	const DAYS_PER_MONTH = 30;
-	const HOURS_PER_DAY = 24;
-	const SECONDS_PER_HOUR = 3600;
-	const KIB = 1024;
-	const MILLISECONDS_PER_SECOND = 1000;
-	const seconds = a.months * DAYS_PER_MONTH * HOURS_PER_DAY * SECONDS_PER_HOUR;
-	const bytesPerGib = KIB ** 3;
-	const gib = (stored.storedBytes + (search?.peakExtraBytes ?? 0)) / bytesPerGib;
-	const searchSeconds = ((search?.durationMs ?? 0) / MILLISECONDS_PER_SECOND) * a.searchesPerDay * DAYS_PER_MONTH * a.months;
+export interface CostInput {
+	configuration: CompressionConfig;
+	rawBytes: number;
+	storedBytes: number;
+	reservedTemporaryBytes: number;
+	avgSearchDurationMs?: number;
+}
+
+export function costItem(input: CostInput, a: CostAssumptions): CostItem {
+	const peakMemoryBytes = input.storedBytes + input.reservedTemporaryBytes;
+	const memoryCost = (peakMemoryBytes / BYTES_PER_GB) * a.ramPricePerGbMonth * (a.storageDurationDays / DAYS_PER_MONTH);
+	const searchHours = ((input.avgSearchDurationMs ?? 0) / MS_PER_HOUR) * a.searchesPerDay * a.storageDurationDays;
+	const computeCost = searchHours * a.cpuPricePerVcpuHour;
 	return {
-		chfPerMonth: gib * seconds * PRICES.chfPerGiBSecond + searchSeconds * PRICES.chfPerVcpuSecond,
-		assumptions: a,
+		configuration: input.configuration,
+		storedBytes: input.storedBytes,
+		reservedTemporaryBytes: input.reservedTemporaryBytes,
+		peakMemoryBytes,
+		compressionRatio: input.storedBytes > 0 ? input.rawBytes / input.storedBytes : undefined,
+		avgSearchDurationMs: input.avgSearchDurationMs,
+		memoryCost,
+		computeCost,
+		totalCost: memoryCost + computeCost,
 	};
+}
+
+export function costReport(inputs: CostInput[], a: CostAssumptions): CostReport {
+	const items = inputs.map((i) => costItem(i, a));
+	const cheapestIndex = items.reduce((best, item, i) => (item.totalCost < items[best].totalCost ? i : best), 0);
+	return { currency: a.currency, assumptions: a, items, cheapestIndex: items.length ? cheapestIndex : undefined };
 }

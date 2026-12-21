@@ -1,15 +1,24 @@
-import type { SearchQuery } from './types';
+import type { Match, PatternQuery } from './types';
+import { badRequest } from './errors';
 
-const decoder = new TextDecoder();
+/** Searches uncompressed records. Shared by all codecs that decompress first. */
+export function searchRecords(records: string[], query: PatternQuery, limit: number): { matchCount: number; matches: Match[] } {
+	const regex = toRegExp(query);
+	const matches: Match[] = [];
+	let matchCount = 0;
+	records.forEach((record, recordId) => {
+		for (const m of record.matchAll(regex)) {
+			if (matchCount++ < limit) matches.push({ recordId, offset: m.index });
+		}
+	});
+	return { matchCount, matches };
+}
 
-/** Counts matches in uncompressed data. Shared by all codecs that decompress first. */
-export function searchPlain(data: Uint8Array, query: SearchQuery): number {
-	const text = decoder.decode(data);
-	if (query.mode === 'regex') {
-		return [...text.matchAll(new RegExp(query.pattern, 'g'))].length;
+function toRegExp({ pattern, patternType = 'substring', caseSensitive = true }: PatternQuery): RegExp {
+	const source = patternType === 'regex' ? pattern : pattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+	try {
+		return new RegExp(source, caseSensitive ? 'g' : 'gi');
+	} catch {
+		throw badRequest(`invalid regex: ${pattern}`);
 	}
-	if (query.pattern.length === 0) return 0;
-	let count = 0;
-	for (let i = text.indexOf(query.pattern); i !== -1; i = text.indexOf(query.pattern, i + 1)) count++;
-	return count;
 }

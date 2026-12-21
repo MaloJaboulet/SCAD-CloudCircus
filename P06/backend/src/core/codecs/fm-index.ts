@@ -1,21 +1,23 @@
-import { NotImplementedError, type Codec } from './codec';
+import type { Codec } from './codec';
+import { notImplemented } from '../errors';
 
 // TODO: define the index structure (BWT, C table, sampled occurrence table, ...)
 export type FmIndex = never;
 
-// TODO: substring search directly on the index (no decompression), then regex (restricted)
+// TODO: substring search directly on the index (no decompression); regex -> unprocessable(...) or restricted
 export const fmIndexCodec: Codec<FmIndex> = {
-	id: 'fm-index',
-	description: 'FM-index, searchable without decompression',
-	compress: () => {
-		throw new NotImplementedError('fm-index compress');
+	configuration: { mode: 'searchable', searchable: { technique: 'fm-index' } },
+	label: 'FM-index',
+	supportsRegexSearch: false,
+	requiresDecompressionForSearch: false,
+	encode: () => {
+		throw notImplemented('fm-index encode');
 	},
-	decompress: () => {
-		throw new NotImplementedError('fm-index decompress');
+	decode: () => {
+		throw notImplemented('fm-index decode');
 	},
 	storedBytes: () => 0,
-	searchExtraBytes: () => 0,
 	search: () => {
-		throw new NotImplementedError('fm-index search');
+		throw notImplemented('fm-index search');
 	},
 };

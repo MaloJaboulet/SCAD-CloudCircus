@@ -442,16 +442,14 @@ components:
     PatternType:
       type: string
       enum: [substring, regex]
-    AlgorithmName:
-      type: string
-      enum: [gzip, zstd, lz4, brotli, bzip2, xz]
     Algorithm:
       type: object
       description: A conventional compression algorithm and the levels it supports
       required: [name, minLevel, maxLevel, defaultLevel]
       properties:
         name:
-          $ref: '#/components/schemas/AlgorithmName'
+          type: string
+          example: gzip
         minLevel:
           type: integer
           minimum: 0
@@ -469,7 +467,9 @@ components:
       required: [algorithm, level]
       properties:
         algorithm:
-          $ref: '#/components/schemas/AlgorithmName'
+          type: string
+          example: gzip
+          description: One of the names reported by `GET /algorithms`.
         level:
           type: integer
           minimum: 0
