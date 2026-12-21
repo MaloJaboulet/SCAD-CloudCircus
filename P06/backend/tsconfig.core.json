@@ -3,6 +3,7 @@
 	// Without Node types, any use of process, Buffer or node:* fails the typecheck.
 	"extends": "./tsconfig.json",
 	"compilerOptions": {
+		"lib": ["ES2022", "DOM"],
 		"types": []
 	},
 	"include": ["src/core"]

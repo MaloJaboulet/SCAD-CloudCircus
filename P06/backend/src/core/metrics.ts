@@ -2,6 +2,11 @@ import type { MetricEvent } from './types';
 
 export type MetricsSink = (event: MetricEvent) => void;
 
+/** Persists a single measurement. Resolves after the backing store accepts it. */
+export interface MetricsStore {
+	write(event: MetricEvent): Promise<void>;
+}
+
 /** Sends events to the metrics service. No URL = events are dropped (local dev). */
 export function createMetricsSink(metricsUrl?: string): MetricsSink {
 	if (!metricsUrl) return () => {};

@@ -1,6 +1,6 @@
-// API types come from ../openapi.yaml via `npm run gen:api` (src/core/api.gen.ts, do not edit).
+// API types come from ../openapi.yaml via `npm run gen:types`.
 // This file only gives them short names and adds backend-internal types.
-import type { components } from './api.gen';
+import type { components } from '../generated/api';
 
 type Schemas = components['schemas'];
 

@@ -21,7 +21,19 @@ npm run spin           # wasm flavour (needs Spin CLI)
 docker build -t backend .
 ```
 
-Environment (container): `PORT`, `API_KEY` (if set, required as `X-API-Key`), `METRICS_URL`, `WASM_URL` (enables the flavour switch).
+The Node entry point reads `PORT` and the Firestore settings below. See [deployment.md](deployment.md)
+for the Spin proxy and Cloud Run configuration.
+
+## Metrics storage
+
+Await `MetricsStore.write(event)` to persist a `MetricEvent`. Shared route handlers typed with
+`BackendEnv` can get the configured store with `c.get('metricsStore')`. The value is available in
+the Node backend when `FIRESTORE_PROJECT_ID` is set. Each event is stored in its own Firestore
+document. The write rejects on failure so the caller can decide how to handle it.
+
+For local development with a running Firestore emulator, set `FIRESTORE_PROJECT_ID` to the
+emulator's project ID and `FIRESTORE_EMULATOR_HOST` to its host and port, such as `127.0.0.1:8080`.
+Set `PORT=8081` for the backend if the emulator uses port 8080.
 
 ## API
 
