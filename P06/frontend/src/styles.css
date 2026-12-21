@@ -1,0 +1,32 @@
+/* Two colors only: black and white. */
+:root { --fg: #000; --bg: #fff; }
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--fg);
+  font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+main { max-width: 960px; margin: 0 auto; padding: 24px 16px 64px; }
+header { border-bottom: 2px solid var(--fg); margin-bottom: 24px; }
+h1 { font-size: 18px; margin: 0 0 12px; letter-spacing: .02em; }
+h2 { font-size: 14px; text-transform: uppercase; margin: 32px 0 8px; border-bottom: 1px solid var(--fg); }
+nav { display: flex; flex-wrap: wrap; gap: 0; }
+nav button { border-bottom: 0; margin-right: -1px; }
+button, input, select, textarea {
+  font: inherit; color: var(--fg); background: var(--bg);
+  border: 1px solid var(--fg); border-radius: 0; padding: 4px 8px;
+}
+button { cursor: pointer; margin: 4px 4px 4px 0; }
+button:hover:not(:disabled), button.on { background: var(--fg); color: var(--bg); }
+button:disabled { opacity: .35; cursor: not-allowed; }
+textarea { width: 100%; resize: vertical; }
+input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--fg); }
+.field { display: flex; flex-direction: column; gap: 2px; margin: 8px 0; max-width: 420px; }
+.field span { font-size: 12px; text-transform: uppercase; }
+.field:has(textarea) { max-width: none; }
+.row { display: flex; gap: 4px; }
+table { border-collapse: collapse; width: 100%; margin: 8px 0; display: block; overflow-x: auto; }
+th, td { border: 1px solid var(--fg); padding: 4px 8px; text-align: left; white-space: nowrap; }
+th { background: var(--fg); color: var(--bg); font-weight: normal; text-transform: uppercase; font-size: 12px; }
+pre { border: 1px solid var(--fg); padding: 8px; overflow: auto; }
+.note { margin: 4px 0; }
+.err { margin: 8px 0; padding: 4px 8px; background: var(--fg); color: var(--bg); }

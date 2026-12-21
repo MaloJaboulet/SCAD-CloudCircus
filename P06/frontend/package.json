@@ -1,0 +1,24 @@
+{
+  "name": "ramageddon-frontend",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "predev": "npm run generate:api",
+    "build": "vite build",
+    "prebuild": "npm run generate:api",
+    "generate:api": "openapi-ts -f openapi-ts.config.js",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@hey-api/openapi-ts": "^0.99.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "typescript": "^5.9.3",
+    "vite": "8.4.4"
+  }
+}

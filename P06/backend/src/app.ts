@@ -17,6 +17,22 @@ export interface AppConfig {
 export function createApp(config: AppConfig): Hono {
 	const service = new DatasetService(config.flavour, createMetricsSink(config.metricsUrl));
 	const app = new Hono();
+	const configurations = codecs.map(({id, description}) => {
+		const configuration = id === 'none'
+			? {mode: 'none' as const}
+			: id === 'fm-index'
+				? {mode: 'searchable' as const, searchable: {technique: 'fm-index' as const}}
+				: {mode: 'conventional' as const, conventional: {algorithm: 'gzip' as const, level: Number(id.slice('gzip-'.length))}};
+		const canSearchWithoutDecompression = id === 'none' || id === 'fm-index';
+		return {
+			label: description,
+			configuration,
+			supportsSubstringSearch: true,
+			supportsRegexSearch: id !== 'fm-index',
+			requiresDecompressionForSearch: !canSearchWithoutDecompression,
+		};
+	});
+	const algorithms = [{name: 'gzip', minLevel: 1, maxLevel: 9, defaultLevel: 6}];
 
 	if (config.flavour === 'container' && config.wasmUrl) {
 		const wasmUrl = config.wasmUrl;
@@ -30,6 +46,10 @@ export function createApp(config: AppConfig): Hono {
 	// TODO: update the endpoints, once they are defined
 
 	app.get('/health', (c) => c.json({status: 'ok', flavour: config.flavour}));
+
+	app.get('/configurations', (c) => c.json(configurations));
+
+	app.get('/algorithms', (c) => c.json(algorithms));
 
 	app.get('/configs', (c) => c.json(codecs.map(({id, description}) => ({id, description}))));
 

@@ -172,3 +172,10 @@ target/
 *.db, *.db-wal, *.db-shm
 
 .spin/
+
+
+*/node_modules/
+*/dist/
+.env.local
+*.env
+/P06/frontend/src/api-client/
