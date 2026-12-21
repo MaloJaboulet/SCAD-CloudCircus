@@ -140,7 +140,7 @@ export class StorageService {
 	estimate(req: CostEstimateRequest): CostReport {
 		const records = this.codec.decode(this.stored);
 		// TODO: scale to req.rawSizeBytes; measure a sample search per configuration
-		const inputs = req.configurations.map((config): CostInput => {
+		const inputs = req.configurations.map((config: any): CostInput => {
 			const codec = codecFor(config);
 			return {
 				configuration: codec.configuration,
