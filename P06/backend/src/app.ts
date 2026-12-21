@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import type { MetricsStore } from './core/metrics';
+import type { MetricEvent } from './core/types';
 import { problem } from './problem';
 import { configuration } from './routes/configuration';
 import { cost } from './routes/cost';
@@ -10,7 +11,12 @@ import { system } from './routes/system';
 /** Which container answered the request. Sent back in the X-Served-By header. */
 export type Runtime = 'wasm' | 'docker';
 
-export type BackendEnv = { Variables: { metricsStore: MetricsStore | undefined } };
+export type BackendEnv = {
+	Variables: {
+		metricsStore: MetricsStore | undefined;
+		writeMetrics: (event: MetricEvent) => Promise<boolean>;
+	};
+};
 
 /**
  * Builds the Hono app shared by both containers.
@@ -18,9 +24,15 @@ export type BackendEnv = { Variables: { metricsStore: MetricsStore | undefined }
  */
 export function createApp(runtime: Runtime, metricsStore?: MetricsStore) {
 	const app = new Hono<BackendEnv>();
+	const writeMetrics = async (event: MetricEvent): Promise<boolean> => {
+		if (!metricsStore) return false;
+		await metricsStore.write(event);
+		return true;
+	};
 
 	app.use(async (c, next) => {
 		c.set('metricsStore', metricsStore);
+		c.set('writeMetrics', writeMetrics);
 		await next();
 		c.header('X-Served-By', runtime);
 	});

@@ -1,7 +1,8 @@
 import { Hono } from 'hono';
+import type { BackendEnv } from '../app';
 import { notImplemented } from '../problem';
 
-export const data = new Hono();
+export const data = new Hono<BackendEnv>();
 
 // POST /records (ingestRecords)
 // TODO: read RequestBody<'ingestRecords'> (IngestRequest), store the records,
@@ -15,7 +16,24 @@ data.delete('/records', notImplemented('clearRecords'));
 // POST /search (search)
 // TODO: read RequestBody<'search'> (SearchRequest), return SearchResult.
 //       422 = regex search not supported by the active configuration.
-data.post('/search', notImplemented('search'));
+
+// TEST CODE: Write metrics for search operation
+// REMOVE when search is implemented
+data.post('/search', async (c) => {
+	const { writeMetrics } = c.var;
+	const written = await writeMetrics({
+		timestamp: new Date().toISOString(),
+		operation: 'search',
+		flavour: 'container',
+		configuration: { mode: 'none' },
+		rawBytes: 8192,
+		storedBytes: 8192,
+		execution: { durationMs: 4.25, decompressionRequired: false, peakTemporaryMemoryBytes: 0 },
+	});
+	if (written) console.log(`Wrote metrics for search operation: ${JSON.stringify(written)}`);
+
+	return notImplemented('search')(c);
+});
 
 // POST /count (countMatches)
 // TODO: read RequestBody<'countMatches'> (PatternQuery), return CountResult.
