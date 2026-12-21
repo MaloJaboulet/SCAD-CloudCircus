@@ -1,0 +1,43 @@
+# WASM container: the Spin runtime and the componentized Hono app, packaged as an image for Cloud Run.
+# Build context is P06/ (so ../openapi.yaml is available):
+#   docker build -f backend/Dockerfile.wasm -t backend-wasm P06
+
+# 1. Build the WASM component
+FROM node:22-slim AS build
+WORKDIR /app/backend
+COPY backend/package.json backend/package-lock.json ./
+RUN npm ci
+COPY openapi.yaml /app/openapi.yaml
+COPY backend/tsconfig.json backend/build-wasm.mjs ./
+COPY backend/src ./src
+RUN npm run build:wasm
+
+# 2. Download the Spin runtime
+FROM debian:bookworm-slim AS spin
+ARG SPIN_VERSION=v4.4.0
+ARG TARGETARCH
+RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates \
+    && ARCH=$([ "$TARGETARCH" = "arm64" ] && echo aarch64 || echo amd64) \
+    && curl -fsSL "https://github.com/spinframework/spin/releases/download/${SPIN_VERSION}/spin-${SPIN_VERSION}-static-linux-${ARCH}.tar.gz" \
+       | tar -xz -C /usr/local/bin spin
+
+# 3. Runtime image
+FROM debian:bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --create-home spin
+COPY --from=spin /usr/local/bin/spin /usr/local/bin/spin
+WORKDIR /app
+COPY backend/spin.toml ./
+COPY --from=build /app/backend/dist/backend-wasm.wasm ./dist/backend-wasm.wasm
+# Spin keeps the KV store (the "Docker is ready" flag) in /app/.spin
+RUN chown -R spin:spin /app
+USER spin
+
+# Override at deploy time, see deployment.md
+ENV SPIN_VARIABLE_DOCKER_BACKEND_URL="" \
+    SPIN_VARIABLE_DOCKER_AUTH="none"
+
+EXPOSE 8080
+# Cloud Run sets PORT (default 8080)
+CMD ["sh", "-c", "exec spin up --from spin.toml --listen 0.0.0.0:${PORT:-8080}"]
