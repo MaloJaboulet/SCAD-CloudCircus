@@ -2,18 +2,17 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 const base = process.env.METRICS_URL || 'http://127.0.0.1:8081';
-const backend = process.env.BACKEND_URL;
 const key = process.env.API_KEY;
-assert.ok(key, 'Set API_KEY and start a fresh Jolie test instance first');
+const emulator = process.env.FIRESTORE_EMULATOR_HOST;
+const project = process.env.FIRESTORE_PROJECT_ID || 'scad-p06';
+const database = process.env.FIRESTORE_DATABASE_ID || 'scad-p06-db';
+assert.ok(key && emulator, 'Set API_KEY and FIRESTORE_EMULATOR_HOST and start Jolie with an empty emulator');
+const collection = `http://${emulator}/v1/projects/${project}/databases/${database}/documents/metrics`;
 
-async function request(path, { body, status = 200, apiKey = key, host = base } = {}) {
-	const res = await fetch(host + path, {
-		method: body ? 'POST' : 'GET',
-		headers: {
-			...(apiKey && { 'X-API-Key': apiKey }),
-			...(body && { 'Content-Type': 'application/json' }),
-		},
-		body: JSON.stringify(body),
+async function request(path, { method = 'GET', status = 200, apiKey = key } = {}) {
+	const res = await fetch(base + path, {
+		method,
+		headers: apiKey ? { 'X-API-Key': apiKey } : {},
 	});
 	const text = await res.text();
 	assert.equal(res.status, status, path + ' ' + text);
@@ -27,6 +26,25 @@ async function request(path, { body, status = 200, apiKey = key, host = base } =
 	return data;
 }
 
+function documentFields(values) {
+	return Object.fromEntries(Object.entries(values).map(([name, value]) => {
+		if (typeof value === 'string') return [name, { stringValue: value }];
+		if (typeof value === 'boolean') return [name, { booleanValue: value }];
+		if (Number.isInteger(value)) return [name, { integerValue: String(value) }];
+		if (typeof value === 'number') return [name, { doubleValue: value }];
+		return [name, { mapValue: { fields: documentFields(value) } }];
+	}));
+}
+
+async function seedEvent({ timestamp, ...event }) {
+	const res = await fetch(collection, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({ fields: { timestamp: { timestampValue: timestamp }, ...documentFields(event) } }),
+	});
+	assert.equal(res.status, 200, await res.text());
+}
+
 const sample = {
 	timestamp: '2025-01-01T00:00:00.125Z',
 	operation: 'search',
@@ -37,17 +55,18 @@ const sample = {
 	execution: { durationMs: 2.5, decompressionRequired: true, peakTemporaryMemoryBytes: 50 },
 };
 
-test('public health, header authentication and query validation', async () => {
-	assert.equal((await request('/health', { apiKey: null })).status, 'UP');
+test('header authentication and query validation', async () => {
 	await request('/metrics', { apiKey: null, status: 401 });
+	await request('/metrics?' + new URLSearchParams({ apiKey: key }), { apiKey: null, status: 401 });
 	await request('/metrics?groupBy=bad', { apiKey: 'wrong', status: 401 });
-	await request('/events', { apiKey: null, body: sample, status: 401 });
 	for (const query of [
 		'operation=write',
 		'mode=',
 		'mode=none&mode=searchable',
 		'groupBy=flavour',
 		'from=2025-02-29T00:00:00Z',
+		'from=2025-01-01T00:00:00Ztrailing',
+		'from=2025-01-01T00:00:00.1.2Z',
 		'to=2025-01-01',
 		'from=2025-01-01T00:00:01Z&to=2025-01-01T00:00:00Z',
 	]) {
@@ -55,15 +74,20 @@ test('public health, header authentication and query validation', async () => {
 	}
 });
 
-test('invalid events leave the log empty', async () => {
-	for (const body of [{}, { ...sample, rawBytes: -1 }, { ...sample, configuration: { mode: 'conventional' } }]) {
-		await request('/events', { body, status: 400 });
-	}
+test('only GET /metrics is exposed', async () => {
+	await request('/health', { status: 404 });
+	await request('/status', { status: 404 });
+	await request('/aggregateMetrics', { status: 404 });
+	await request('/events', { method: 'POST', status: 404 });
+	await request('/metrics', { method: 'POST', status: 404 });
+});
+
+test('an empty collection returns no groups', async () => {
 	assert.deepEqual(await request('/metrics'), { groups: [] });
 });
 
 test('filtering, time zone offsets, inclusive start and exclusive end', async () => {
-	await request('/events', { body: sample, status: 201 });
+	await seedEvent(sample);
 	const from = '2025-01-01T01:00:00.125+01:00';
 	const to = '2025-01-01T00:00:00.126Z';
 	const query = new URLSearchParams({ from, to, operation: 'search', mode: 'conventional' });
@@ -83,6 +107,8 @@ test('filtering, time zone offsets, inclusive start and exclusive end', async ()
 		],
 	});
 	assert.deepEqual((await request('/metrics?to=' + sample.timestamp)).groups, []);
+	assert.deepEqual((await request('/metrics?from=2025-01-01T00:00:00.125000001Z')).groups, []);
+	assert.equal((await request('/metrics?from=2025-01-01t00:00:00.1z&to=2025-01-01T00:00:00.125000001Z')).groups[0].count, 1);
 	assert.deepEqual((await request('/metrics?from=' + to)).groups, []);
 	assert.deepEqual((await request('/metrics?operation=count')).groups, []);
 });
@@ -99,7 +125,7 @@ test('nearest ranks, sums and peaks across unsorted samples and multiple groups'
 	]) {
 		events.push({ ...sample, operation, configuration, flavour: 'wasm', execution: { durationMs: 1, decompressionRequired: false } });
 	}
-	await Promise.all(events.map((body) => request('/events', { body, status: 201 })));
+	await Promise.all(events.map(seedEvent));
 	const { groups } = await request('/metrics?groupBy=operation&mode=conventional');
 	assert.deepEqual(groups, [
 		{
@@ -123,15 +149,22 @@ test('nearest ranks, sums and peaks across unsorted samples and multiple groups'
 	assert.deepEqual(await request('/metrics?groupBy=none'), await request('/metrics'));
 });
 
-test('backend publishes measurements and forwards filters and errors', { skip: !backend }, async () => {
-	const host = backend;
-	const ingest = await request('/records', { host, body: { records: ['hello'] }, status: 201 });
-	const search = await request('/search', { host, body: { pattern: 'hello' } });
-	const path = '/metrics?mode=none&operation=search';
-	const report = await request(path, { host });
-	assert.deepEqual(report, await request(path));
-	assert.equal(report.groups[0].count, 1);
-	assert.equal(report.groups[0].durationMs.avg, search.execution.durationMs);
-	assert.equal(report.groups[0].storedBytes, ingest.storedBytes);
-	await request('/metrics?mode=invalid', { host, status: 400 });
+test('fetches external Firestore writes and groups in timestamp order', async () => {
+	for (const [operation, timestamp, duration] of [
+		['count', '2025-02-01T01:00:00.124+01:00', 4],
+		['search', '2025-02-01T00:00:00.123Z', 7],
+	]) {
+		await seedEvent({
+			...sample,
+			timestamp,
+			operation,
+			configuration: { mode: 'none' },
+			execution: { durationMs: duration, decompressionRequired: false },
+		});
+	}
+	const { groups } = await request('/metrics?groupBy=operation&from=2025-02-01T00:00:00.123Z');
+	assert.deepEqual(groups.map((group) => [group.key.operation, group.durationMs.avg]), [
+		['search', 7],
+		['count', 4],
+	]);
 });
