@@ -1,0 +1,21 @@
+# Docker container: the shared Hono app on Node.js.
+# Build context is P06/ (so ../openapi.yaml is available):
+#   docker build -f backend/Dockerfile.node -t backend-docker P06
+
+FROM node:22-slim AS build
+WORKDIR /app/backend
+COPY backend/package.json backend/package-lock.json ./
+RUN npm ci
+COPY openapi.yaml /app/openapi.yaml
+COPY backend/tsconfig.json ./
+COPY backend/src ./src
+RUN npm run build:node
+
+# The bundle contains all dependencies, so the runtime image needs no node_modules.
+FROM node:22-slim
+WORKDIR /app
+ENV NODE_ENV=production
+COPY --from=build /app/backend/dist/node ./dist/node
+USER node
+EXPOSE 8080
+CMD ["node", "dist/node/server.mjs"]

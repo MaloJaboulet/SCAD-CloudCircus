@@ -170,3 +170,8 @@ target/
 .dev.vars
 
 *.db, *.db-wal, *.db-shm
+
+dist/
+build/
+.spin/
+**/generated/

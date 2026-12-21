@@ -1,0 +1,36 @@
+#:schema https://schemas.spinframework.dev/spin/manifest-v2/latest.json
+
+spin_manifest_version = 2
+
+[application]
+name = "backend-wasm"
+version = "1.0.0"
+description = "RAMageddon-Safe Analytics API: WASM container that answers until the Docker backend is ready"
+
+# Set at runtime with environment variables, e.g. SPIN_VARIABLE_DOCKER_BACKEND_URL=https://...
+[variables]
+docker_backend_url = { default = "" } # empty = never forward, always answer locally
+docker_auth = { default = "none" }    # "gcp" = send a Cloud Run ID token to the Docker backend
+
+[[trigger.http]]
+route = "/..."
+component = "backend-wasm"
+
+[component.backend-wasm]
+source = "dist/backend-wasm.wasm"
+exclude_files = ["**/node_modules"]
+key_value_stores = ["default"]
+allowed_outbound_hosts = [
+  "https://*.run.app",                  # Docker backend on Cloud Run
+  "http://metadata.google.internal",    # ID token for the Docker backend
+  "http://localhost:8081",              # Docker backend when testing locally
+  "http://host.docker.internal:8081",   # same, from inside the WASM container
+]
+
+[component.backend-wasm.variables]
+docker_backend_url = "{{ docker_backend_url }}"
+docker_auth = "{{ docker_auth }}"
+
+[component.backend-wasm.build]
+command = "npm run build:wasm"
+watch = ["src/**/*.ts"]

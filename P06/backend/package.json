@@ -1,0 +1,32 @@
+{
+	"name": "scad-p06-backend",
+	"version": "1.0.0",
+	"description": "RAMageddon-Safe Analytics API: one Hono app, built for Spin (WASM) and Node (Docker)",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"gen:types": "openapi-typescript ../openapi.yaml -o src/generated/api.d.ts",
+		"typecheck": "tsc --noEmit",
+		"build:node": "npm run gen:types && npm run typecheck && esbuild src/entry/node.ts --bundle --platform=node --format=esm --target=node22 --outfile=dist/node/server.mjs",
+		"build:wasm": "npm run gen:types && npm run typecheck && node build-wasm.mjs",
+		"build": "npm run build:node && npm run build:wasm",
+		"start": "node dist/node/server.mjs",
+		"dev": "tsx watch src/entry/node.ts",
+		"spin:up": "spin build && spin up"
+	},
+	"dependencies": {
+		"@hono/node-server": "^2.1.13",
+		"@spinframework/spin-kv": "^1.0.1",
+		"@spinframework/spin-variables": "^1.0.1",
+		"@spinframework/wasi-http-proxy": "^2.0.0",
+		"hono": "^4.13.27"
+	},
+	"devDependencies": {
+		"@spinframework/build-tools": "^2.1.4",
+		"@types/node": "^22.20.8",
+		"esbuild": "^0.28.2",
+		"openapi-typescript": "^7.13.0",
+		"tsx": "^4.23.16",
+		"typescript": "^5.9.3"
+	}
+}
