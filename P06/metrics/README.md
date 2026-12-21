@@ -1,47 +1,52 @@
 # P06 metrics service
 
-This Jolie service implements [`GET /metrics`](../openapi.yaml) and accepts the
-backend's [`MetricEvent`](../backend/src/core/types.ts) on the internal
-`POST /events` route. Both require the same nonempty `API_KEY` in the
-`X-API-Key` header. Only `GET /health` is public.
+This read-only Jolie service implements [`GET /metrics`](../openapi.yaml).
+Firestore returns `MetricEvent` documents from the `metrics` collection in
+ascending order of their native `timestamp` field. Jolie uses that order to
+build the groups and sorts durations within each group to compute percentiles.
+`GET /metrics` requires `X-API-Key` to match the service's nonempty `API_KEY`.
 
 ## Run locally
 
-Use Jolie 1.13.4 and Java 21. Start in the repository root in PowerShell.
+Use Jolie 1.13.4 and Java 21 or later. Start a Firestore emulator, then run
+these commands from the repository root in PowerShell.
 
 ```powershell
 Set-Location P06/metrics
 $env:API_KEY = 'local-demo-key'
-jolie main.ol
+$env:FIRESTORE_EMULATOR_HOST = '127.0.0.1:8080'
+$env:FIRESTORE_PROJECT_ID = 'demo-p06'
+$env:FIRESTORE_DATABASE_ID = '(default)'
+jolie --responseTimeout 10000 main.ol
 ```
 
 The default address is `socket://0.0.0.0:8081`. To change it, override the
 Jolie `ADDRESS` constant, e.g. `jolie -C 'ADDRESS="socket://127.0.0.1:9090"' main.ol`.
 Use a private address and a separate secret outside local development.
 
-Start the Node backend in another terminal from the repository root.
-
-```powershell
-Set-Location P06/backend
-$env:API_KEY = 'local-demo-key'
-$env:METRICS_URL = 'http://127.0.0.1:8081'
-npm ci
-npm run gen:api
-npm run dev
-```
-
-In a third terminal, ingest a record and query the aggregate through the backend.
+Point the event writer at the same emulator database. Query the aggregate
+from another terminal.
 
 ```powershell
 $headers = @{ 'X-API-Key' = 'local-demo-key' }
-Invoke-RestMethod 'http://127.0.0.1:8080/records' -Method Post -Headers $headers -ContentType 'application/json' -Body '{"records":["hello"]}'
-Invoke-RestMethod 'http://127.0.0.1:8080/metrics?groupBy=operation' -Headers $headers | ConvertTo-Json -Depth 6
+Invoke-RestMethod 'http://127.0.0.1:8081/metrics?groupBy=operation' -Headers $headers | ConvertTo-Json -Depth 6
 ```
+
+## Google Cloud configuration
+
+The default project is `scad-p06` and the default database is `scad-p06-db`.
+Set `FIRESTORE_PROJECT_ID` and `FIRESTORE_DATABASE_ID` to match the event writer.
+On Cloud Run, leave `FIRESTORE_EMULATOR_HOST` unset. Jolie obtains an access
+token from the metadata server using the service's identity. Grant that
+identity Firestore read access.
+For a local connection to Cloud Firestore, set `FIRESTORE_ACCESS_TOKEN` to a
+short-lived Google OAuth access token with Firestore access.
 
 ## Aggregation
 
-- Filter by `operation`, `mode`, or both. The time window includes `from` and excludes
-  `to`. Use RFC 3339 timestamps and URL-encode positive offsets as `%2B`.
+- Filter by `operation`, `mode`, or both. Firestore applies the time window,
+  including `from` and excluding `to`. Use RFC 3339 timestamps and URL-encode
+  positive offsets as `%2B`.
 - `groupBy` accepts `operation`, `mode`, `algorithm` or `none` (default). Algorithm
   means the conventional algorithm, the searchable technique, or `none` for raw data.
   Ungrouped results have `key: {}`. No matching events returns `{"groups":[]}`.
@@ -49,22 +54,20 @@ Invoke-RestMethod 'http://127.0.0.1:8080/metrics?groupBy=operation' -Headers $he
   `rawBytesProcessed` and `storedBytes` sum each event's reported sizes, so repeated
   searches count the same data again. Use `GET /status` for the current storage size.
   Decompressions are counted and peak temporary memory is the largest reported value.
-- The log lives in memory in one Jolie process. It grows with delivered events and
-  resets on restart. Node sends events in the background and waits for pending
-  deliveries before querying. Failed deliveries are logged and are not retried.
+- A group appears in the order of its earliest matching event. Each request reads
+  its time window from Firestore. A database failure returns `502`.
 
 ## Check
 
-Use a fresh local service for each test run. The tests add events and expect an
-empty log. They use Node's built-in test runner and no extra packages.
+Use an empty emulator database for each run. The tests seed events directly
+in Firestore. In a second terminal, set the same
+`API_KEY`, `FIRESTORE_EMULATOR_HOST`, `FIRESTORE_PROJECT_ID` and
+`FIRESTORE_DATABASE_ID` values used to start Jolie.
 
 ```powershell
 Set-Location P06/metrics
-$env:API_KEY = 'local-demo-key'
 jolie --check main.ol
 node --test metrics.test.mjs
 ```
 
 Set `METRICS_URL` to override the default test URL of `http://127.0.0.1:8081`.
-Set `BACKEND_URL=http://127.0.0.1:8080` before the test run to include the
-integration test with a fresh Node backend. It adds a record and searches for it.

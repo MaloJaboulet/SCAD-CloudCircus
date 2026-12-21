@@ -2,47 +2,24 @@ from runtime import Runtime
 from json_utils import JsonUtils
 from string_utils import StringUtils
 from time import Time
+from .firestore import FirestoreMetrics, Mode, Operation
 
-constants { ADDRESS = "socket://0.0.0.0:8081" }
-
-type Operation: string(enum(["ingest", "search", "count", "reconfigure"]))
-type Mode: string(enum(["none", "conventional", "searchable", "computable"]))
-type Dimension: string(enum(["none", "operation", "mode", "algorithm"]))
-type Bytes: int | long
-type Duration: int | long | double
-type Event {
-	apiKey: string
-	timestamp: string
-	operation: Operation
-	flavour: string(enum(["container", "wasm"]))
-	configuration {
-		mode: Mode
-		conventional? {
-			algorithm: string
-			level: int
-		}
-		searchable? {
-			technique: string(enum(["fm-index", "compressed-suffix-array", "other"]))
-		}
-	}
-	rawBytes: Bytes
-	storedBytes: Bytes
-	execution {
-		durationMs: Duration
-		decompressionRequired: bool
-		peakTemporaryMemoryBytes?: Bytes
-		strategy?: string
-	}
+constants {
+	ADDRESS = "socket://0.0.0.0:8081",
+	TIMESTAMP_FORMAT = "yyyy-MM-dd'T'HH:mm:ssXXX",
+	DATE_TIME_SCHEMA = "{\"$schema\":\"http://json-schema.org/draft-07/schema#\",\"properties\":{\"timestamp\":{\"format\":\"date-time\"}}}"
 }
 
+type Dimension: string(enum(["none", "operation", "mode", "algorithm"]))
+
 service Metrics {
-	// One request at a time gives each aggregate a consistent view of the log.
 	execution: sequential
 
 	embed Runtime as Runtime
 	embed JsonUtils as Json
 	embed StringUtils as Strings
 	embed Time as Time
+	embed FirestoreMetrics as Store
 
 	inputPort Http {
 		location: ADDRESS
@@ -51,91 +28,52 @@ service Metrics {
 			contentType -> mediaType
 			statusCode -> status
 			headers.x_api_key = "apiKey"
-			osc.aggregateMetrics.template = "/metrics"
-			osc.aggregateMetrics.method = "get"
-			osc.recordEvent.template = "/events"
-			osc.recordEvent.method = "post"
-			osc.getHealth.template = "/health"
-			osc.getHealth.method = "get"
+			osc.serveMetrics.template = "/metrics"
+			osc.serveMetrics.method = "get"
 			default = "unknown"
 		}
 		requestResponse:
-			aggregateMetrics(undefined)(string),
-			recordEvent(undefined)(string),
-			getHealth(undefined)(string),
+			serveMetrics(undefined)(string),
 			unknown(undefined)(string)
 	}
 
 	init { getenv@Runtime("API_KEY")(secret) }
 
+	// Serialize status, title, and detail as an HTTP problem response.
 	define problem {
 		mediaType = "application/problem+json"
 		getJsonString@Json({status = status, title = title, detail = detail})(response)
 	}
 
-	// Parse the zone with Time. Validate the calendar first because its parser
-	// rolls invalid dates forward. Keep fractional seconds separate for comparisons.
-	define parseTimestamp {
-		match@Strings(stamp {
-			regex = "^([0-9]{4})-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])[Tt]((?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9])(?:[.]([0-9]+))?([Zz]|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$"
+	// Parse stamp for comparing request bounds and build the matching Firestore cursor.
+	// Keep the fraction separate from Time's whole-second result so both can be compared.
+	define parseTimeBound {
+		toUpperCase@Strings(stamp)(normalized)
+		match@Strings(normalized {
+			regex = "^([^.]+?)(?:[.]([0-9]{1,6})([0-9]*))?(Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$"
 		})(parts)
 		if (!parts) { throw(BadRequest, "expected an RFC 3339 date-time with time zone") }
-		year = int(parts.group[1])
-		month = int(parts.group[2])
-		day = int(parts.group[3])
-		last = 31
-		if (month == 2) {
-			last = 28
-			if (year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)) { last++ }
-		} else if (month == 4 || month == 6 || month == 9 || month == 11) {
-			last = 30
-		}
-		if (day > last) { throw(BadRequest, "invalid calendar date") }
-		zone = parts.group[6]
-		if (zone == "z") { zone = "Z" }
-		date = parts.group[1] + "-" + parts.group[2] + "-" + parts.group[3] + "T" + parts.group[4] + zone
 		scope(parse) {
 			install(InvalidTimestamp => throw(BadRequest, "invalid timestamp"))
-			getTimestampFromString@Time(date {format = "yyyy-MM-dd'T'HH:mm:ssXXX"})(instant)
+			getTimestampFromString@Time((parts.group[1] + parts.group[4]) {format = TIMESTAMP_FORMAT})(instant)
 		}
-		instant.fraction = double("0." + parts.group[5])
+		instant.fraction = double("0." + parts.group[2] + parts.group[3])
+		// Validate the calendar with JsonUtils because Time accepts rollover dates.
+		getJsonString@Json({timestamp = parts.group[1] + "Z"})(json)
+		validateJson@Json({json = json, schema = DATE_TIME_SCHEMA})(validation)
+		if (#validation.validationMessage > 0) {
+			throw(BadRequest, "expected an RFC 3339 date-time with time zone")
+		}
+		fraction = ""
+		if (parts.group[2] != "") { fraction = "." + parts.group[2] }
+		// Place a sub-microsecond bound after the preceding stored timestamp.
+		match@Strings(parts.group[3] {regex = "[0-9]*[1-9][0-9]*"})(remainder)
+		cursor.before = !remainder
+		cursor.values._[0].timestampValue = parts.group[1] + fraction + parts.group[4]
 	}
 
-	define record {
-		if (!(req instanceof Event) || req.rawBytes < 0 || req.storedBytes < 0 ||
-			req.execution.durationMs < 0 || req.execution.peakTemporaryMemoryBytes < 0) {
-			throw(BadRequest, "invalid metric event")
-		}
-		mode = req.configuration.mode
-		if ((mode == "conventional") != (#req.configuration.conventional == 1) ||
-			(mode == "searchable" || mode == "computable") != (#req.configuration.searchable == 1)) {
-			throw(BadRequest, "configuration does not match mode")
-		}
-		algorithm = "none"
-		if (mode == "conventional") {
-			algorithm = req.configuration.conventional.algorithm
-			level = req.configuration.conventional.level
-			if (algorithm == "" || level < 0 || level > 22) { throw(BadRequest, "invalid conventional options") }
-		} else if (mode != "none") {
-			algorithm = req.configuration.searchable.technique
-		}
-		stamp = req.timestamp
-		parseTimestamp
-		global.events[#global.events] << {
-			time << instant
-			operation = req.operation
-			mode = mode
-			algorithm = algorithm
-			duration = double(req.execution.durationMs)
-			raw = long(req.rawBytes)
-			stored = long(req.storedBytes)
-			decompressed = req.execution.decompressionRequired
-			peak = long(req.execution.peakTemporaryMemoryBytes)
-		}
-		status = 201
-		response = "{\"recorded\":true}"
-	}
-
+	// Validate filters and grouping, then build the Firestore window from the bounds.
+	// Preserve the original from and to strings for the response.
 	define validateQuery {
 		if (#req.operation > 1 || (#req.operation == 1 && !(req.operation instanceof Operation))) {
 			throw(BadRequest, "invalid operation")
@@ -150,14 +88,16 @@ service Metrics {
 		if (#req.from > 1 || #req.to > 1) { throw(BadRequest, "duplicate time bound") }
 		if (#req.from == 1) {
 			stamp = req.from
-			parseTimestamp
+			parseTimeBound
 			start << instant
+			window.startAt << cursor
 			result.from = stamp
 		}
 		if (#req.to == 1) {
 			stamp = req.to
-			parseTimestamp
+			parseTimeBound
 			end << instant
+			window.endAt << cursor
 			result.to = stamp
 		}
 		if (is_defined(start) && is_defined(end) && (start > end || (start == end && start.fraction > end.fraction))) {
@@ -165,6 +105,8 @@ service Metrics {
 		}
 	}
 
+	// Find or create the bucket for the current event and update its counters and totals.
+	// Keep each duration so the percentiles can be calculated after all samples arrive.
 	define addSample {
 		label = "none"
 		if (req.groupBy != "none") { label = event.(req.groupBy) }
@@ -181,17 +123,17 @@ service Metrics {
 			}
 		}
 		b -> buckets[indices.(label)]
-		b.values[b.count] = event.duration
+		b.values[b.count] = event.durationMs
 		b.count++
-		b.total += event.duration
-		b.raw += event.raw
-		b.stored += event.stored
-		if (event.decompressed) { b.decompressions++ }
-		if (event.peak > b.peak) { b.peak = event.peak }
+		b.total += event.durationMs
+		b.raw += event.rawBytes
+		b.stored += event.storedBytes
+		if (event.decompressionRequired) { b.decompressions++ }
+		if (event.peakTemporaryMemoryBytes > b.peak) { b.peak = event.peakTemporaryMemoryBytes }
 	}
 
-	// Bottom-up merge sort keeps percentile computation O(n log n) even for
-	// already sorted or identical durations. Only sort query-local samples.
+	// Sort the current bucket's durations in place for nearest-rank percentiles.
+	// Bottom-up merge sort takes O(n log n), including for already sorted samples.
 	define sortDurations {
 		for (width = 1, width < bucket.count, width *= 2) {
 			for (left = 0, left < bucket.count, left += 2 * width) {
@@ -214,15 +156,16 @@ service Metrics {
 		}
 	}
 
+	// Read events in Firestore timestamp order, apply the operation and mode filters,
+	// and serialize the aggregate groups in the order they first appear.
 	define aggregate {
 		// Strict encoding preserves [] and the _ vector preserves singleton arrays.
 		getJsonValue@Json("{\"groups\":[]}" {strictEncoding = true})(result)
 		validateQuery
-		for (event in global.events) {
+		readEvents@Store(window)(log)
+		for (event in log.events) {
 			if ((!is_defined(req.operation) || event.operation == req.operation) &&
-				(!is_defined(req.mode) || event.mode == req.mode) &&
-				(!is_defined(start) || event.time > start || (event.time == start && event.time.fraction >= start.fraction)) &&
-				(!is_defined(end) || event.time < end || (event.time == end && event.time.fraction < end.fraction))) {
+				(!is_defined(req.mode) || event.mode == req.mode)) {
 				addSample
 			}
 		}
@@ -255,6 +198,8 @@ service Metrics {
 		status = 200
 	}
 
+	// Authenticate the caller before querying Firestore and map request and store
+	// faults to the HTTP status codes in the metrics contract.
 	define handle {
 		if (!is_defined(secret) || secret == "" || req.apiKey != secret) {
 			status = 401
@@ -268,21 +213,20 @@ service Metrics {
 					title = "Bad Request"
 					detail = request.BadRequest
 					problem
+				}, FirestoreUnavailable => {
+					status = 502
+					title = "Bad Gateway"
+					detail = "metric events could not be accessed in Firestore"
+					problem
 				})
 				mediaType = "application/json"
-				if (writing) { record } else { aggregate }
+				aggregate
 			}
 		}
 	}
 
 	main {
-		[getHealth(req)(response) {
-			status = 200
-			mediaType = "application/json"
-			response = "{\"status\":\"UP\"}"
-		}]
-		[recordEvent(req)(response) { writing = true; handle }]
-		[aggregateMetrics(req)(response) { writing = false; handle }]
+		[serveMetrics(req)(response) { handle }]
 		[unknown(req)(response) {
 			status = 404
 			title = "Not Found"
