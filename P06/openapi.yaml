@@ -11,6 +11,13 @@ tags:
   - name: System
 security:
   - ApiKeyAuth: []
+x-google-api-management:
+    backends:
+        backend-wasm:
+            address: https://backend-wasm-188367607608.europe-west6.run.app
+            pathTranslation: APPEND_PATH_TO_ADDRESS
+            protocol: "http/1.1"
+x-google-backend: backend-wasm
 paths:
   /health:
     get:
