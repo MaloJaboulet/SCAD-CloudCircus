@@ -25,5 +25,8 @@ Environment (container): `PORT`, `API_KEY` (if set, required as `X-API-Key`), `M
 
 ## API
 
-See [`../openapi.yaml`](../openapi.yaml). Everything not implemented yet returns `501`
-(gzip, fm-index, `GET /metrics`). Errors use `application/problem+json`.
+See [`../openapi.yaml`](../openapi.yaml). Errors use `application/problem+json`.
+The Node backend sends events to the [Jolie metrics service](../metrics/README.md)
+and forwards `GET /metrics` when `METRICS_URL` is set. Configure the same nonempty
+`API_KEY` on both services. Without `METRICS_URL`, events are dropped and the route
+returns `501`. The Spin entry point still runs without metrics.

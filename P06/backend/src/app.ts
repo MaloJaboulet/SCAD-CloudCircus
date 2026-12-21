@@ -1,7 +1,7 @@
 import { Hono, type Context } from 'hono';
 import { algorithms, codecFor, presets } from './core/codecs';
 import { ApiError, badRequest, notImplemented } from './core/errors';
-import { createMetricsSink } from './core/metrics';
+import { createMetricsClient } from './core/metrics';
 import { StorageService } from './core/service';
 import type {
 	Algorithm,
@@ -27,7 +27,8 @@ export interface AppConfig {
 
 /** HTTP routes of ../openapi.yaml, shared by both flavours. */
 export function createApp(config: AppConfig): Hono {
-	const service = new StorageService(config.flavour, createMetricsSink(config.metricsUrl));
+	const metrics = createMetricsClient(config.metricsUrl, config.apiKey);
+	const service = new StorageService(config.flavour, metrics.emit);
 	const app = new Hono();
 
 	app.use(async (c, next) => {
@@ -51,7 +52,9 @@ export function createApp(config: AppConfig): Hono {
 
 	// Configuration
 	app.get('/configurations', (c) => c.json(presets.map(toOption)));
-	app.get('/algorithms', (c) => c.json(algorithms.map(({ name, minLevel, maxLevel, defaultLevel }): Algorithm => ({ name, minLevel, maxLevel, defaultLevel }))));
+	app.get('/algorithms', (c) =>
+		c.json(algorithms.map(({ name, minLevel, maxLevel, defaultLevel }): Algorithm => ({ name, minLevel, maxLevel, defaultLevel }))),
+	);
 	app.get('/configuration', (c) => c.json(service.configuration()));
 	app.put('/configuration', async (c) => c.json(service.reconfigure(required(await c.req.json<CompressionConfig>(), 'mode'))));
 
@@ -86,9 +89,13 @@ export function createApp(config: AppConfig): Hono {
 	app.post('/cost/estimate', async (c) => c.json(service.estimate(required(await c.req.json<CostEstimateRequest>(), 'configurations'))));
 
 	// Metrics
-	app.get('/metrics', () => {
-		// TODO: aggregate here or proxy to the metrics service (team decision)
-		throw notImplemented('metrics aggregation');
+	app.get('/metrics', async (c) => {
+		if (!config.metricsUrl) throw notImplemented('metrics aggregation');
+		try {
+			return await metrics.aggregate(new URL(c.req.url).search);
+		} catch {
+			return problem(c, 502, 'Bad Gateway', 'metrics service unavailable');
+		}
 	});
 
 	app.onError((err, c) => {
