@@ -1,20 +1,22 @@
-import { NotImplementedError, type Codec } from './codec';
+import type { Codec } from './codec';
+import { notImplemented } from '../errors';
 
-// TODO: implement with fflate (gzipSync / gunzipSync); search = decompress + searchPlain
-export function gzipCodec(level: 1 | 6 | 9): Codec<Uint8Array> {
+// TODO: implement with fflate (gzipSync / gunzipSync); search = decode + searchRecords
+export function gzipCodec(level: number): Codec<Uint8Array> {
 	return {
-		id: `gzip-${level}`,
-		description: `gzip, level ${level}`,
-		compress: () => {
-			throw new NotImplementedError('gzip compress');
+		configuration: { mode: 'conventional', conventional: { algorithm: 'gzip', level } },
+		label: `gzip level ${level}`,
+		supportsRegexSearch: true,
+		requiresDecompressionForSearch: true,
+		encode: () => {
+			throw notImplemented('gzip encode');
 		},
-		decompress: () => {
-			throw new NotImplementedError('gzip decompress');
+		decode: () => {
+			throw notImplemented('gzip decode');
 		},
 		storedBytes: (stored) => stored.byteLength,
-		searchExtraBytes: () => 0, // TODO: size of the decompressed data
 		search: () => {
-			throw new NotImplementedError('gzip search');
+			throw notImplemented('gzip search');
 		},
 	};
 }

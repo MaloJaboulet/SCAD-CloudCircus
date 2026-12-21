@@ -11,6 +11,13 @@ tags:
   - name: System
 security:
   - ApiKeyAuth: []
+x-google-api-management:
+    backends:
+        backend-wasm:
+            address: https://backend-wasm-188367607608.europe-west6.run.app
+            pathTranslation: APPEND_PATH_TO_ADDRESS
+            protocol: "http/1.1"
+x-google-backend: backend-wasm
 paths:
   /health:
     get:
@@ -442,16 +449,14 @@ components:
     PatternType:
       type: string
       enum: [substring, regex]
-    AlgorithmName:
-      type: string
-      enum: [gzip, zstd, lz4, brotli, bzip2, xz]
     Algorithm:
       type: object
       description: A conventional compression algorithm and the levels it supports
       required: [name, minLevel, maxLevel, defaultLevel]
       properties:
         name:
-          $ref: '#/components/schemas/AlgorithmName'
+          type: string
+          example: gzip
         minLevel:
           type: integer
           minimum: 0
@@ -469,7 +474,9 @@ components:
       required: [algorithm, level]
       properties:
         algorithm:
-          $ref: '#/components/schemas/AlgorithmName'
+          type: string
+          example: gzip
+          description: One of the names reported by `GET /algorithms`.
         level:
           type: integer
           minimum: 0
