@@ -1,5 +1,5 @@
+import type { CompressionConfig, IngestResult, ReconfigureResult, StorageStatus, Match, SearchResult, CountResult, ExecutionInfo } from '../types';
 import { FmIndex } from '../search/fm-index';
-import type { CountResult, ExecutionInfo, IngestResult, Match, SearchResult } from '../types';
 
 /** Keeps all records in RAM: as plain strings, or compressed and searchable. */
 export class StorageService {
@@ -9,6 +9,38 @@ export class StorageService {
 	/** Used when searchable is on: one index per ingest, so existing data is not compressed again. */
 	private indexes: FmIndex[] = [];
 	private rawBytes = 0;
+
+	private configuration: CompressionConfig = { mode: 'none' };
+
+	getConfiguration(): CompressionConfig {
+		return this.configuration;
+	}
+
+	getStatus(): StorageStatus {
+		const encoder = new TextEncoder();
+		const rawSizeBytes = this.records.reduce((total, record) => total + encoder.encode(record).byteLength, 0);
+		return {
+			configuration: this.configuration,
+			recordCount: this.records.length,
+			rawSizeBytes,
+			storedSizeBytes: rawSizeBytes,
+			reservedTemporaryBytes: 0,
+		};
+	}
+
+	reconfigure(configuration: CompressionConfig): ReconfigureResult {
+		this.configuration = configuration;
+
+		return {
+			status: this.getStatus(),
+			execution: {
+				durationMs: 0,
+				decompressionRequired: false,
+				peakTemporaryMemoryBytes: 0,
+				strategy: 'in-memory',
+			},
+		};
+	}
 
 	get isSearchable(): boolean {
 		return this.searchable;

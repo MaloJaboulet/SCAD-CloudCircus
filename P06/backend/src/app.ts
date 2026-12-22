@@ -3,11 +3,11 @@ import type { MetricsStore } from './core/metrics';
 import type { MetricEvent } from './types';
 import { problem } from './problem';
 import { StorageService } from './util/storageservice';
-import { configuration } from './routes/configuration';
+import { createConfigurationRoutes } from './routes/configuration';
 import { cost } from './routes/cost';
 import { createDataRoutes } from './routes/data';
 import { metrics } from './routes/metrics';
-import { system } from './routes/system';
+import { createSystemRoutes } from './routes/system';
 
 /** Which container answered the request. Sent back in the X-Served-By header. */
 export type Runtime = 'wasm' | 'docker';
@@ -41,8 +41,8 @@ export function createApp(runtime: Runtime, metricsStore?: MetricsStore) {
 		c.header('X-Served-By', runtime);
 	});
 
-	app.route('/', system);
-	app.route('/', configuration);
+	app.route('/', createSystemRoutes(storage));
+	app.route('/', createConfigurationRoutes(storage));
 	app.route('/', createDataRoutes(storage));
 	app.route('/', cost);
 	app.route('/', metrics);
