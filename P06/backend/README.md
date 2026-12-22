@@ -57,6 +57,15 @@ The client checks the `X-Sample-Metric-Written` response header, which is set af
 the write. If the write fails, the error is logged and the request is still answered.
 Set the `API_KEY` environment variable when calling through API Gateway.
 
+## Storage and search
+
+Each upload is stored in RAM as one block. All block types have the same methods, so `StorageService`
+does not need to know which mode is active:
+
+- `PlainBlock` (`src/search/blocks.ts`): no compression, searches the text directly.
+- `CompressedBlock` (`src/search/blocks.ts`): gzip/zstd, decompresses for each search. Docker only.
+- `FmIndex` (`src/search/fm-index.ts`): searches directly on the compressed data, no regex.
+
 ## API
 
 See [`../openapi.yaml`](../openapi.yaml). Errors use `application/problem+json`.
