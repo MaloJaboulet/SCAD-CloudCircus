@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { problem } from './problem';
 import { StorageService } from './util/storageservice';
-import { configuration } from './routes/configuration';
+import { createConfigurationRoutes } from './routes/configuration';
 import { cost } from './routes/cost';
 import { createDataRoutes } from './routes/data';
 import { metrics } from './routes/metrics';
@@ -24,7 +24,7 @@ export function createApp(runtime: Runtime) {
 	});
 
 	app.route('/', system);
-	app.route('/', configuration);
+	app.route('/', createConfigurationRoutes(storage));
 	app.route('/', createDataRoutes(storage));
 	app.route('/', cost);
 	app.route('/', metrics);
