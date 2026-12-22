@@ -1,4 +1,4 @@
-import type { CompressionConfig, IngestResult, ReconfigureResult } from '../types';
+import type { CompressionConfig, IngestResult, ReconfigureResult, StorageStatus } from '../types';
 
 export class StorageService {
 	private records: string[] = [];
@@ -8,19 +8,23 @@ export class StorageService {
 		return this.configuration;
 	}
 
-	reconfigure(configuration: CompressionConfig): ReconfigureResult {
-		this.configuration = configuration;
-
+	getStatus(): StorageStatus {
 		const encoder = new TextEncoder();
 		const rawSizeBytes = this.records.reduce((total, record) => total + encoder.encode(record).byteLength, 0);
 		return {
-			status: {
-				configuration: this.configuration,
-				recordCount: this.records.length,
-				rawSizeBytes,
-				storedSizeBytes: rawSizeBytes,
-				reservedTemporaryBytes: 0,
-			},
+			configuration: this.configuration,
+			recordCount: this.records.length,
+			rawSizeBytes,
+			storedSizeBytes: rawSizeBytes,
+			reservedTemporaryBytes: 0,
+		};
+	}
+
+	reconfigure(configuration: CompressionConfig): ReconfigureResult {
+		this.configuration = configuration;
+
+		return {
+			status: this.getStatus(),
 			execution: {
 				durationMs: 0,
 				decompressionRequired: false,
