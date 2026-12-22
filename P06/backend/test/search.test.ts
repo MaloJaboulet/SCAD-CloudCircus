@@ -60,13 +60,19 @@ test('WASM rejects conventional compression', async () => {
 	assert.equal(response.status, 422);
 });
 
-test('search and count write metrics, and still answer if that fails', async () => {
+test('every operation writes metrics, and still answers if that fails', async () => {
 	const events: MetricEvent[] = [];
 	const send = createClient({ write: async (event) => void events.push(event) });
+	await send('POST', '/records', { records: ['a'] });
+	await send('PUT', '/configuration', configurations[1]);
 	await send('POST', '/search', { pattern: 'a' });
 	await send('POST', '/count', { pattern: 'a' });
-	assert.deepEqual(events.map((event) => event.operation), ['search', 'count']);
+	assert.deepEqual(events.map((event) => event.operation), ['ingest', 'reconfigure', 'search', 'count']);
+	assert.deepEqual(events.map((event) => event.configuration.mode), ['none', 'conventional', 'conventional', 'conventional']);
+	assert.ok(events.every((event) => event.rawBytes === 1 && event.execution.peakTemporaryMemoryBytes !== undefined));
 
 	const sendFailing = createClient({ write: () => Promise.reject(new Error('Firestore is down')) });
+	assert.equal((await sendFailing('POST', '/records', { records: ['a'] })).status, 201);
+	assert.equal((await sendFailing('PUT', '/configuration', configurations[1])).status, 200);
 	assert.equal((await sendFailing('POST', '/search', { pattern: 'a' })).status, 200);
 });

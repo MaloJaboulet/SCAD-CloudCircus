@@ -84,7 +84,12 @@ export class StorageService {
 			ingestedRecords: records.length,
 			rawBytes: this.rawBytes,
 			storedBytes: this.storedBytes(),
-			execution: { durationMs, decompressionRequired: false, strategy: INGEST_STRATEGIES[this.configuration.mode] },
+			execution: {
+				durationMs,
+				decompressionRequired: false,
+				peakTemporaryMemoryBytes: 0,
+				strategy: INGEST_STRATEGIES[this.configuration.mode],
+			},
 		};
 	}
 

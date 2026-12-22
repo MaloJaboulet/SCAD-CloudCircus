@@ -45,8 +45,8 @@ For local development with a running Firestore emulator, set `FIRESTORE_PROJECT_
 emulator's project ID and `FIRESTORE_EMULATOR_HOST` to its host and port, such as `127.0.0.1:8080`.
 Set `PORT=8081` for the backend if the emulator uses port 8080.
 
-With Firestore configured, each successful `POST /search` and `POST /count` request writes one event
-to the `metrics` collection. Run the test client from `backend/`, passing the backend base URL if it uses a
+With Firestore configured, each successful `POST /records`, `PUT /configuration`, `POST /search` and
+`POST /count` request writes one event to the `metrics` collection. Run the test client from `backend/`, passing the backend base URL if it uses a
 different port:
 
 ```sh
@@ -61,5 +61,4 @@ Set the `API_KEY` environment variable when calling through API Gateway.
 
 See [`../openapi.yaml`](../openapi.yaml). Errors use `application/problem+json`.
 The [Jolie metrics service](../metrics/README.md) reads and aggregates events from Firestore.
-Everything not implemented yet returns `501`
-(`GET /metrics`, `/cost`). Errors use `application/problem+json`.
+In this backend, `GET /metrics` and `/cost` are not implemented and return `501`.

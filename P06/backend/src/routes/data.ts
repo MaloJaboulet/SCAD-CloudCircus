@@ -2,8 +2,9 @@ import { Hono, type Context } from 'hono';
 import type { BackendEnv } from '../app';
 import type { StorageService } from '../util/storageservice';
 import { problem } from '../problem';
+import { recordMetrics } from '../record-metrics';
 import { toRegExp } from '../search/blocks';
-import type { CountResult, ExecutionInfo, IngestRequest, OperationType, SearchRequest, SearchResult } from '../types';
+import type { CountResult, IngestRequest, SearchRequest, SearchResult } from '../types';
 
 const DEFAULT_LIMIT = 100;
 const MAX_LIMIT = 10_000;
@@ -23,7 +24,8 @@ export function createDataRoutes(storage: StorageService) {
             return problem(c, 400, 'Bad Request', 'Request body must contain a non-empty array of string records.');
         }
 
-				const result = storage.ingest(body.records)
+        const result = storage.ingest(body.records);
+        await recordMetrics(c, storage, 'ingest', result.execution);
         return c.json(result, 201);
     });
 
@@ -60,25 +62,6 @@ function isIngestRequest(body: unknown): body is IngestRequest {
 		body.records.length > 0 &&
 		body.records.every((record: unknown) => typeof record === 'string')
 	);
-}
-
-/** Writes one metric event. A failed write is only logged, so the request is still answered. */
-async function recordMetrics(c: Context<BackendEnv>, storage: StorageService, operation: OperationType, execution: ExecutionInfo) {
-	const { configuration, rawSizeBytes, storedSizeBytes } = storage.getStatus();
-	try {
-		const written = await c.var.writeMetrics({
-			timestamp: new Date().toISOString(),
-			operation,
-			flavour: c.var.runtime === 'wasm' ? 'wasm' : 'container',
-			configuration,
-			rawBytes: rawSizeBytes,
-			storedBytes: storedSizeBytes,
-			execution,
-		});
-		if (written) c.header('X-Sample-Metric-Written', 'true');
-	} catch (err) {
-		console.error(`Could not write ${operation} metrics:`, err);
-	}
 }
 
 /** Reads the body of a search or count request. Returns an error response if it is invalid or not supported. */

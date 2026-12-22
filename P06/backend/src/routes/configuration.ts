@@ -1,5 +1,7 @@
 import { Hono } from 'hono';
+import type { BackendEnv } from '../app';
 import { problem } from '../problem';
+import { recordMetrics } from '../record-metrics';
 import type { Algorithm, CompressionConfig, ConfigurationOption, RequestBody, ReconfigureResult } from '../types';
 import type { StorageService } from '../util/storageservice';
 
@@ -42,7 +44,7 @@ const algorithms: Algorithm[] = [
 ];
 
 export function createConfigurationRoutes(storage: StorageService) {
-	const configuration = new Hono();
+	const configuration = new Hono<BackendEnv>();
 
 	// GET /configurations (listConfigurations)
 	configuration.get('/configurations',
@@ -76,7 +78,9 @@ export function createConfigurationRoutes(storage: StorageService) {
 		}
 
 		const request: ReconfigureRequest = body;
-		return context.json<ReconfigureResult>(storage.reconfigure(request));
+		const result = storage.reconfigure(request);
+		await recordMetrics(context, storage, 'reconfigure', result.execution);
+		return context.json<ReconfigureResult>(result);
 	});
 
 	return configuration;
