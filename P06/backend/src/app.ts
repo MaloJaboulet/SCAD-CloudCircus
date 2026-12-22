@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import type { CompressorFactory } from './core/compression';
 import type { MetricsStore } from './core/metrics';
 import type { MetricEvent } from './types';
 import { problem } from './problem';
@@ -23,10 +24,11 @@ export type BackendEnv = {
 /**
  * Builds the Hono app shared by both containers.
  * The API key (X-API-Key) is checked by Google API Gateway, not here.
+ * Without `createCompressor`, conventional compression is not available.
  */
-export function createApp(runtime: Runtime, metricsStore?: MetricsStore) {
+export function createApp(runtime: Runtime, metricsStore?: MetricsStore, createCompressor?: CompressorFactory) {
 	const app = new Hono<BackendEnv>();
-	const storage = new StorageService();
+	const storage = new StorageService(createCompressor);
 	const writeMetrics = async (event: MetricEvent): Promise<boolean> => {
 		if (!metricsStore) return false;
 		await metricsStore.write(event);

@@ -1,5 +1,7 @@
 import { Hono } from 'hono';
+import type { BackendEnv } from '../app';
 import { problem } from '../problem';
+import { recordMetrics } from '../record-metrics';
 import type { Algorithm, CompressionConfig, ConfigurationOption, RequestBody, ReconfigureResult } from '../types';
 import type { StorageService } from '../util/storageservice';
 
@@ -42,7 +44,7 @@ const algorithms: Algorithm[] = [
 ];
 
 export function createConfigurationRoutes(storage: StorageService) {
-	const configuration = new Hono();
+	const configuration = new Hono<BackendEnv>();
 
 	// GET /configurations (listConfigurations)
 	configuration.get('/configurations',
@@ -71,8 +73,14 @@ export function createConfigurationRoutes(storage: StorageService) {
 			return problem(context, 422, 'Unprocessable Entity', 'The requested compression configuration is not supported.');
 		}
 
+		if (body.mode === 'conventional' && !storage.supportsConventional) {
+			return problem(context, 422, 'Unprocessable Entity', 'Conventional compression is only available in the Docker backend.');
+		}
+
 		const request: ReconfigureRequest = body;
-		return context.json<ReconfigureResult>(storage.reconfigure(request));
+		const result = storage.reconfigure(request);
+		await recordMetrics(context, storage, 'reconfigure', result.execution);
+		return context.json<ReconfigureResult>(result);
 	});
 
 	return configuration;
