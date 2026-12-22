@@ -9,7 +9,7 @@ export class StorageService {
 	/** Used when searchable is on: one index per ingest, so existing data is not compressed again. */
 	private indexes: FmIndex[] = [];
 	private rawBytes = 0;
-	private records: string[] = [];
+
 	private configuration: CompressionConfig = { mode: 'none' };
 
 	getConfiguration(): CompressionConfig {
