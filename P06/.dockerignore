@@ -1,4 +1,6 @@
 **/node_modules
+**/.env.local
+frontend/dist
 backend/dist
 backend/build
 backend/.spin
