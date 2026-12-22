@@ -64,29 +64,21 @@ service FirestoreMetrics {
 		metadataHeaders.("Metadata-Flavor") = "Google"
 		getenv@Runtime("FIRESTORE_PROJECT_ID")(projectId)
 		getenv@Runtime("FIRESTORE_DATABASE_ID")(databaseId)
-		getenv@Runtime("FIRESTORE_EMULATOR_HOST")(emulatorHost)
 		getenv@Runtime("FIRESTORE_ACCESS_TOKEN")(localToken)
 		if (projectId == "") { projectId = "scad-p06" }
 		if (databaseId == "") { databaseId = "scad-p06-db" }
 		queryPath = "v1/projects/" + projectId + "/databases/" + databaseId + "/documents:runQuery"
-		if (emulatorHost != "") {
-			Firestore.location = "socket://" + emulatorHost
-			Firestore.protocol = "http"
-		}
 	}
 
-	// Set the Firestore Authorization header using the configured token or the
-	// Cloud Run service identity. Emulator requests need no token.
+	// Set the Firestore Authorization header using the configured token or the Cloud Run service identity.
 	define authorize {
-		if (emulatorHost == "") {
-			token = localToken
-			if (token == "") {
-				accessToken@Metadata()(credentials)
-				if (credentials.http.statusCode != 200 || credentials.access_token == "") { throw(FirestoreUnavailable) }
-				token = credentials.access_token
-			}
-			firestoreHeaders.Authorization = "Bearer " + token
+		token = localToken
+		if (token == "") {
+			accessToken@Metadata()(credentials)
+			if (credentials.http.statusCode != 200 || credentials.access_token == "") { throw(FirestoreUnavailable) }
+			token = credentials.access_token
 		}
+		firestoreHeaders.Authorization = "Bearer " + token
 	}
 
 	// Query Firestore using the timestamp window and decode the fields used for aggregation.

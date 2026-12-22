@@ -3,11 +3,22 @@ import test from 'node:test';
 
 const base = process.env.METRICS_URL || 'http://127.0.0.1:8081';
 const key = process.env.API_KEY;
-const emulator = process.env.FIRESTORE_EMULATOR_HOST;
+const token = process.env.FIRESTORE_ACCESS_TOKEN;
+const createdDocuments = [];
 const project = process.env.FIRESTORE_PROJECT_ID || 'scad-p06';
 const database = process.env.FIRESTORE_DATABASE_ID || 'scad-p06-db';
-assert.ok(key && emulator, 'Set API_KEY and FIRESTORE_EMULATOR_HOST and start Jolie with an empty emulator');
-const collection = `http://${emulator}/v1/projects/${project}/databases/${database}/documents/metrics`;
+assert.ok(key && token && process.env.FIRESTORE_PROJECT_ID && process.env.FIRESTORE_DATABASE_ID,
+	'Set API_KEY, FIRESTORE_ACCESS_TOKEN, FIRESTORE_PROJECT_ID and FIRESTORE_DATABASE_ID for a dedicated empty test database');
+const collection = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(project)}/databases/${encodeURIComponent(database)}/documents/metrics`;
+
+test.after(async () => {
+	await Promise.all(createdDocuments.map(async (name) => {
+		const res = await fetch(`https://firestore.googleapis.com/v1/${name}`, {
+			method: 'DELETE', headers: { Authorization: `Bearer ${token}` },
+		});
+		assert.ok(res.ok || res.status === 404, `Failed to remove test document ${name}: ${await res.text()}`);
+	}));
+});
 
 async function request(path, { method = 'GET', status = 200, apiKey = key } = {}) {
 	const res = await fetch(base + path, {
@@ -39,10 +50,12 @@ function documentFields(values) {
 async function seedEvent({ timestamp, ...event }) {
 	const res = await fetch(collection, {
 		method: 'POST',
-		headers: { 'Content-Type': 'application/json' },
+		headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
 		body: JSON.stringify({ fields: { timestamp: { timestampValue: timestamp }, ...documentFields(event) } }),
 	});
-	assert.equal(res.status, 200, await res.text());
+	const body = await res.text();
+	assert.equal(res.status, 200, body);
+	createdDocuments.push(JSON.parse(body).name);
 }
 
 const sample = {
