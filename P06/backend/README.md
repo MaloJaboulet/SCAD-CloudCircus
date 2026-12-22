@@ -36,7 +36,8 @@ is stored in its own Firestore document.
 
 For Spin, use `SPIN_VARIABLE_FIRESTORE_PROJECT_ID` and `SPIN_VARIABLE_FIRESTORE_DATABASE_ID`
 to override the defaults. On Cloud Run, Spin obtains an access token from the metadata service;
-its service account needs permission to write to Firestore. For a local Docker run, set
+its service account needs the Firestore Database User role (`roles/datastore.user`) to write metrics.
+The Node runtime service account needs the same role. For a local Docker run, set
 `SPIN_VARIABLE_FIRESTORE_ACCESS_TOKEN` to a short-lived Google application default access token
 (for example, from `gcloud auth application-default print-access-token`). Refresh the token and
 recreate the container when it expires.
