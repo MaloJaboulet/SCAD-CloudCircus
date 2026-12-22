@@ -2,9 +2,9 @@
 import * as Kv from '@spinframework/spin-kv';
 import * as Variables from '@spinframework/spin-variables';
 import { createApp } from '../app';
+import { createFirestoreRestMetricsStore } from '../firestore-rest-metrics';
 import { gcpIdTokenProvider, handleWithDockerFallback, type ProxyState } from '../proxy';
 
-const app = createApp('wasm');
 const decoder = new TextDecoder();
 
 function spinState(): ProxyState {
@@ -20,6 +20,9 @@ function spinState(): ProxyState {
 }
 
 async function handle(req: Request): Promise<Response> {
+	const app = createApp('wasm', createFirestoreRestMetricsStore(
+		Variables.get('firestore_project_id') ?? 'scad-p06', Variables.get('firestore_database_id') ?? 'scad-p06-db', Variables.get('firestore_access_token') ?? '',
+	));
 	const dockerUrl = Variables.get('docker_backend_url') ?? '';
 	const state = spinState();
 	const auth = Variables.get('docker_auth') ?? 'none';

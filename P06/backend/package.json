@@ -8,7 +8,7 @@
 		"gen:types": "openapi-typescript ../openapi.yaml -o src/generated/api.d.ts",
 		"typecheck": "tsc --noEmit",
 		"test": "tsx --test \"test/*.test.ts\"",
-		"build:node": "npm run gen:types && npm run typecheck && esbuild src/entry/node.ts --bundle --platform=node --format=esm --target=node22 --outfile=dist/node/server.mjs",
+		"build:node": "npm run gen:types && npm run typecheck && esbuild src/entry/node.ts --bundle --platform=node --format=esm --target=node22 --external:@google-cloud/firestore --outfile=dist/node/server.mjs",
 		"build:wasm": "npm run gen:types && npm run typecheck && node build-wasm.mjs",
 		"build": "npm run build:node && npm run build:wasm",
 		"start": "node dist/node/server.mjs",
@@ -16,6 +16,7 @@
 		"spin:up": "spin build && spin up"
 	},
 	"dependencies": {
+		"@google-cloud/firestore": "9.4.1",
 		"@hono/node-server": "^2.1.13",
 		"@spinframework/spin-kv": "^1.0.1",
 		"@spinframework/spin-variables": "^1.0.1",
@@ -29,5 +30,9 @@
 		"openapi-typescript": "^7.13.0",
 		"tsx": "^4.23.16",
 		"typescript": "^5.9.3"
+	},
+	"allowScripts": {
+		"esbuild@0.28.2": true,
+		"protobufjs@7.6.6": true
 	}
 }

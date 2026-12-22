@@ -1,4 +1,5 @@
 import { Hono, type Context } from 'hono';
+import type { BackendEnv } from '../app';
 import type { StorageService } from '../util/storageservice';
 import { problem, notImplemented } from '../problem';
 import type { IngestRequest, SearchRequest } from '../types';
@@ -7,7 +8,7 @@ const DEFAULT_LIMIT = 100;
 const MAX_LIMIT = 10_000;
 
 export function createDataRoutes(storage: StorageService) {
-    const data = new Hono();
+    const data = new Hono<BackendEnv>();
 
     data.post('/records', async (c) => {
         let body: unknown;
