@@ -1,5 +1,6 @@
-import type { Match } from '../types';
+import type { Match, PatternQuery } from '../types';
 import { BitVector } from './bit-vector';
+import type { BlockSearchResult, RecordBlock } from './blocks';
 import { buildSuffixArray } from './suffix-array';
 import { WaveletTree } from './wavelet-tree';
 
@@ -22,8 +23,9 @@ type RowRange = [from: number, to: number];
  * on the compressed data. Idea: the text is reordered by its sorted suffixes (Burrows-Wheeler transform, BWT).
  * All occurrences of a pattern are then neighbours, and the pattern can be looked up from its last to its first byte.
  */
-export class FmIndex {
+export class FmIndex implements RecordBlock {
 	readonly recordCount: number;
+	readonly temporaryBytes = 0;
 	private readonly length: number;
 	private readonly bwt: WaveletTree;
 	/** smaller[s] = number of symbols in the text that are smaller than s */
@@ -76,6 +78,11 @@ export class FmIndex {
 			this.recordStarts.byteLength +
 			this.smaller.byteLength
 		);
+	}
+
+	/** Substring search only: the pattern is never treated as a regular expression. */
+	search({ pattern, caseSensitive }: PatternQuery, limit: number): BlockSearchResult {
+		return { matchCount: this.count(pattern, caseSensitive), matches: this.find(pattern, limit, caseSensitive) };
 	}
 
 	/** Number of occurrences of the pattern. Overlapping occurrences are all counted. */
