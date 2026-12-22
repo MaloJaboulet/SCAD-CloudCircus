@@ -48,6 +48,12 @@ export const api = {
   getConfiguration: () => unwrap(getConfiguration()),
   reconfigure: (requestBody) => unwrap(reconfigure({ body: requestBody })),
   ingest: (records) => unwrap(ingestRecords({ body: { records } })),
+  ingestFile: async (file) => {
+    const text = (await file.text()).replace(/^\uFEFF/, '');
+    const records = text.split(/\r\n|\n|\r/).filter((record) => record.length > 0);
+    if (records.length === 0) throw new Error('File must contain at least one non-empty record.');
+    return unwrap(ingestRecords({ body: { records } }));
+  },
   clear: () => unwrap(clearRecords()),
   search: (requestBody) => unwrap(search({ body: requestBody })),
   count: (requestBody) => unwrap(countMatches({ body: requestBody })),
