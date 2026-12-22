@@ -72,14 +72,24 @@ P06/
 
 With Docker Desktop running, run these commands from the repository root in PowerShell.
 The WASM service can run by itself; it answers locally until a Docker backend URL is configured.
-If `backend-wasm` already exists, use `docker start backend-wasm` if it is stopped instead of rerunning
-`docker run`; remove and recreate it only when you intend to replace that container.
+For local Firestore writes, first run `gcloud auth application-default login` if application default
+credentials are not already configured. The following one-liner writes a short-lived access token
+to `.env.firestore` in the repository root. It replaces that file without changing an existing `.env`.
+The account must have permission to write to Firestore.
 
 ```powershell
 docker build -f P06\backend\Dockerfile.wasm -t backend-wasm:local P06
-docker run -d --name backend-wasm -p 8080:8080 backend-wasm:local
+$token = gcloud auth application-default print-access-token; if ($LASTEXITCODE -eq 0) { "SPIN_VARIABLE_FIRESTORE_ACCESS_TOKEN=$token" | Set-Content -Encoding ascii .env.firestore }
+docker run -d --name backend-wasm -p 8080:8080 --env-file .env.firestore backend-wasm:local
 curl.exe -i http://127.0.0.1:8080/health
+node P06/backend/test-firestore.mjs
 ```
+
+The token expires; rerun the one-liner and recreate the container (`docker stop backend-wasm` and
+`docker rm backend-wasm`) before `docker run` to use a fresh token. Docker does not reload env files
+for an existing container. To include settings from an existing `.env`, add `--env-file .env` to
+the `docker run` command. Do not commit `.env.firestore`. On Cloud Run, leave the token variable
+unset: the app obtains a token from the attached service account through the metadata server.
 
 For the full local switch, run both containers. WASM listens on port 8080 and forwards to
 the Node container on port 8081 when it is healthy. Stop/remove an existing standalone `backend-wasm`
@@ -91,6 +101,7 @@ docker build -f P06\backend\Dockerfile.wasm -t backend-wasm:local P06
 
 docker run -d --name backend-docker -p 8081:8080 backend-docker:local
 docker run -d --name backend-wasm -p 8080:8080 `
+  --env-file .env.firestore `
   -e SPIN_VARIABLE_DOCKER_BACKEND_URL=http://host.docker.internal:8081 `
   backend-wasm:local
 
