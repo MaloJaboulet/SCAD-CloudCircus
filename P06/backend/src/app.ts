@@ -1,4 +1,6 @@
 import { Hono } from 'hono';
+import type { MetricsStore } from './core/metrics';
+import type { MetricEvent } from './types';
 import { problem } from './problem';
 import { StorageService } from './util/storageservice';
 import { createConfigurationRoutes } from './routes/configuration';
@@ -10,15 +12,31 @@ import { system } from './routes/system';
 /** Which container answered the request. Sent back in the X-Served-By header. */
 export type Runtime = 'wasm' | 'docker';
 
+export type BackendEnv = {
+	Variables: {
+		runtime: Runtime;
+		metricsStore: MetricsStore | undefined;
+		writeMetrics: (event: MetricEvent) => Promise<boolean>;
+	};
+};
+
 /**
  * Builds the Hono app shared by both containers.
  * The API key (X-API-Key) is checked by Google API Gateway, not here.
  */
-export function createApp(runtime: Runtime) {
-	const app = new Hono();
+export function createApp(runtime: Runtime, metricsStore?: MetricsStore) {
+	const app = new Hono<BackendEnv>();
 	const storage = new StorageService();
+	const writeMetrics = async (event: MetricEvent): Promise<boolean> => {
+		if (!metricsStore) return false;
+		await metricsStore.write(event);
+		return true;
+	};
 
 	app.use(async (c, next) => {
+		c.set('runtime', runtime);
+		c.set('metricsStore', metricsStore);
+		c.set('writeMetrics', writeMetrics);
 		await next();
 		c.header('X-Served-By', runtime);
 	});

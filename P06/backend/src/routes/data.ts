@@ -1,10 +1,11 @@
 import { Hono } from 'hono';
+import type { BackendEnv } from '../app';
 import type { StorageService } from '../util/storageservice';
 import { problem, notImplemented } from '../problem';
 import type { IngestRequest } from '../types';
 
 export function createDataRoutes(storage: StorageService) {
-    const data = new Hono();
+    const data = new Hono<BackendEnv>();
 
     data.post('/records', async (c) => {
         let body: unknown;
@@ -30,7 +31,20 @@ export function createDataRoutes(storage: StorageService) {
     // POST /search (search)
     // TODO: read RequestBody<'search'> (SearchRequest), return SearchResult.
     //       422 = regex search not supported by the active configuration.
-    data.post('/search', notImplemented('search'));
+    // Temporary sample write until search is implemented.
+    data.post('/search', async (c) => {
+        const written = await c.var.writeMetrics({
+            timestamp: new Date().toISOString(),
+            operation: 'search',
+            flavour: c.var.runtime === 'wasm' ? 'wasm' : 'container',
+            configuration: { mode: 'none' },
+            rawBytes: 8192,
+            storedBytes: 8192,
+            execution: { durationMs: 4.25, decompressionRequired: false, peakTemporaryMemoryBytes: 0 },
+        });
+        if (written) c.header('X-Sample-Metric-Written', 'true');
+        return notImplemented('search')(c);
+    });
 
     // POST /count (countMatches)
     // TODO: read RequestBody<'countMatches'> (PatternQuery), return CountResult.
