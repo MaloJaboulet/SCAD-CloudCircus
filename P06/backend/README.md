@@ -30,9 +30,16 @@ Route handlers typed with `BackendEnv` can call `await c.var.writeMetrics(event)
 `MetricEvent` from `src/core/types.ts`. The wrapper returns `true` after a successful write,
 returns `false` when the app has no metrics store, and rejects on write failure.
 
-The Node backend defaults to project `scad-p06` and database `scad-p06-db`. Set
+Both backends default to project `scad-p06` and database `scad-p06-db`. For Node, set
 `FIRESTORE_PROJECT_ID` or `FIRESTORE_DATABASE_ID` to override the respective default. Each event
 is stored in its own Firestore document.
+
+For Spin, use `SPIN_VARIABLE_FIRESTORE_PROJECT_ID` and `SPIN_VARIABLE_FIRESTORE_DATABASE_ID`
+to override the defaults. On Cloud Run, Spin obtains an access token from the metadata service;
+its service account needs permission to write to Firestore. For a local Docker run, set
+`SPIN_VARIABLE_FIRESTORE_ACCESS_TOKEN` to a short-lived Google application default access token
+(for example, from `gcloud auth application-default print-access-token`). Refresh the token and
+recreate the container when it expires.
 
 For local development with a running Firestore emulator, set `FIRESTORE_PROJECT_ID` to the
 emulator's project ID and `FIRESTORE_EMULATOR_HOST` to its host and port, such as `127.0.0.1:8080`.
@@ -43,7 +50,7 @@ collection. Run the test client from `backend/`, passing the backend base URL if
 different port:
 
 ```sh
-node test-search-metrics.mjs http://localhost:8081
+node test-firestore.mjs http://localhost:8081
 ```
 
 The search handler returns `501` while search is being implemented. The client checks the

@@ -13,6 +13,7 @@ export type Runtime = 'wasm' | 'docker';
 
 export type BackendEnv = {
 	Variables: {
+		runtime: Runtime;
 		metricsStore: MetricsStore | undefined;
 		writeMetrics: (event: MetricEvent) => Promise<boolean>;
 	};
@@ -31,6 +32,7 @@ export function createApp(runtime: Runtime, metricsStore?: MetricsStore) {
 	};
 
 	app.use(async (c, next) => {
+		c.set('runtime', runtime);
 		c.set('metricsStore', metricsStore);
 		c.set('writeMetrics', writeMetrics);
 		await next();

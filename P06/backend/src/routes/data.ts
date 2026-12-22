@@ -24,13 +24,13 @@ data.post('/search', async (c) => {
 	const written = await writeMetrics({
 		timestamp: new Date().toISOString(),
 		operation: 'search',
-		flavour: 'container',
+		flavour: c.var.runtime === 'wasm' ? 'wasm' : 'container',
 		configuration: { mode: 'none' },
 		rawBytes: 8192,
 		storedBytes: 8192,
 		execution: { durationMs: 4.25, decompressionRequired: false, peakTemporaryMemoryBytes: 0 },
 	});
-	if (written) console.log(`Wrote metrics for search operation: ${JSON.stringify(written)}`);
+	if (written) c.header('X-Sample-Metric-Written', 'true');
 
 	return notImplemented('search')(c);
 });
