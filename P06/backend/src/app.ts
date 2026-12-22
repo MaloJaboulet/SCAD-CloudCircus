@@ -1,8 +1,9 @@
 import { Hono } from 'hono';
 import { problem } from './problem';
+import { StorageService } from './util/storageservice';
 import { configuration } from './routes/configuration';
 import { cost } from './routes/cost';
-import { data } from './routes/data';
+import { createDataRoutes } from './routes/data';
 import { metrics } from './routes/metrics';
 import { system } from './routes/system';
 
@@ -15,6 +16,7 @@ export type Runtime = 'wasm' | 'docker';
  */
 export function createApp(runtime: Runtime) {
 	const app = new Hono();
+	const storage = new StorageService();
 
 	app.use(async (c, next) => {
 		await next();
@@ -23,7 +25,7 @@ export function createApp(runtime: Runtime) {
 
 	app.route('/', system);
 	app.route('/', configuration);
-	app.route('/', data);
+	app.route('/', createDataRoutes(storage));
 	app.route('/', cost);
 	app.route('/', metrics);
 
