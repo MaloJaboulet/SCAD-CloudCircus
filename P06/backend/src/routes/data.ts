@@ -1,40 +1,65 @@
 import { Hono } from 'hono';
 import type { BackendEnv } from '../app';
-import { notImplemented } from '../problem';
+import type { StorageService } from '../util/storageservice';
+import { problem, notImplemented } from '../problem';
+import type { IngestRequest } from '../types';
 
-export const data = new Hono<BackendEnv>();
+export function createDataRoutes(storage: StorageService) {
+    const data = new Hono<BackendEnv>();
 
-// POST /records (ingestRecords)
-// TODO: read RequestBody<'ingestRecords'> (IngestRequest), store the records,
-//       return 201 with IngestResult. 400 = malformed, 413 = memory limit exceeded.
-data.post('/records', notImplemented('ingestRecords'));
+    data.post('/records', async (c) => {
+        let body: unknown;
+        try {
+            body = await c.req.json();
+        } catch {
+            return problem(c, 400, 'Bad Request', 'Request body must be valid JSON.');
+        }
 
-// DELETE /records (clearRecords)
-// TODO: delete all records and free their memory, return 204 without body.
-data.delete('/records', notImplemented('clearRecords'));
+        if (!isIngestRequest(body)) {
+            return problem(c, 400, 'Bad Request', 'Request body must contain a non-empty array of string records.');
+        }
 
-// POST /search (search)
-// TODO: read RequestBody<'search'> (SearchRequest), return SearchResult.
-//       422 = regex search not supported by the active configuration.
+				const result = storage.ingest(body.records)
+        return c.json(result, 201);
+    });
 
-// TEST CODE: Write metrics for search operation
-// REMOVE when search is implemented
-data.post('/search', async (c) => {
-	const { writeMetrics } = c.var;
-	const written = await writeMetrics({
-		timestamp: new Date().toISOString(),
-		operation: 'search',
-		flavour: c.var.runtime === 'wasm' ? 'wasm' : 'container',
-		configuration: { mode: 'none' },
-		rawBytes: 8192,
-		storedBytes: 8192,
-		execution: { durationMs: 4.25, decompressionRequired: false, peakTemporaryMemoryBytes: 0 },
-	});
-	if (written) c.header('X-Sample-Metric-Written', 'true');
+    data.delete('/records', (c) => {
+        storage.clear();
+        return c.body(null, 204);
+    });
 
-	return notImplemented('search')(c);
-});
+    // POST /search (search)
+    // TODO: read RequestBody<'search'> (SearchRequest), return SearchResult.
+    //       422 = regex search not supported by the active configuration.
+    // Temporary sample write until search is implemented.
+    data.post('/search', async (c) => {
+        const written = await c.var.writeMetrics({
+            timestamp: new Date().toISOString(),
+            operation: 'search',
+            flavour: c.var.runtime === 'wasm' ? 'wasm' : 'container',
+            configuration: { mode: 'none' },
+            rawBytes: 8192,
+            storedBytes: 8192,
+            execution: { durationMs: 4.25, decompressionRequired: false, peakTemporaryMemoryBytes: 0 },
+        });
+        if (written) c.header('X-Sample-Metric-Written', 'true');
+        return notImplemented('search')(c);
+    });
 
-// POST /count (countMatches)
-// TODO: read RequestBody<'countMatches'> (PatternQuery), return CountResult.
-data.post('/count', notImplemented('countMatches'));
+    // POST /count (countMatches)
+    // TODO: read RequestBody<'countMatches'> (PatternQuery), return CountResult.
+    data.post('/count', notImplemented('countMatches'));
+
+    return data;
+}
+
+function isIngestRequest(body: unknown): body is IngestRequest {
+	return (
+		typeof body === 'object' &&
+		body !== null &&
+		'records' in body &&
+		Array.isArray(body.records) &&
+		body.records.length > 0 &&
+		body.records.every((record: unknown) => typeof record === 'string')
+	);
+}

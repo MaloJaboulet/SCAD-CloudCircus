@@ -1,10 +1,11 @@
 import { Hono } from 'hono';
 import type { MetricsStore } from './core/metrics';
-import type { MetricEvent } from './core/types';
+import type { MetricEvent } from './types';
 import { problem } from './problem';
+import { StorageService } from './util/storageservice';
 import { configuration } from './routes/configuration';
 import { cost } from './routes/cost';
-import { data } from './routes/data';
+import { createDataRoutes } from './routes/data';
 import { metrics } from './routes/metrics';
 import { system } from './routes/system';
 
@@ -25,6 +26,7 @@ export type BackendEnv = {
  */
 export function createApp(runtime: Runtime, metricsStore?: MetricsStore) {
 	const app = new Hono<BackendEnv>();
+	const storage = new StorageService();
 	const writeMetrics = async (event: MetricEvent): Promise<boolean> => {
 		if (!metricsStore) return false;
 		await metricsStore.write(event);
@@ -41,7 +43,7 @@ export function createApp(runtime: Runtime, metricsStore?: MetricsStore) {
 
 	app.route('/', system);
 	app.route('/', configuration);
-	app.route('/', data);
+	app.route('/', createDataRoutes(storage));
 	app.route('/', cost);
 	app.route('/', metrics);
 
