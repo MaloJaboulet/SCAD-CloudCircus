@@ -126,9 +126,10 @@ an authorized identity. The API Gateway endpoint itself remains externally reach
 
 Prerequisites: `gcloud` and Docker are installed, you are authenticated to Google Cloud, and the
 Artifact Registry repository `scad`, API `scad-p06-gateway`, and gateway `p06-gateway` already exist.
-The deploying account needs permission to push images, deploy Cloud Run services, update service IAM
-policies, create API configs/update the gateway, and act as the service accounts below. Run commands
-from the repository root in one PowerShell session; later steps reuse the variables from step 1.
+The deploying account needs permission to push images, deploy Cloud Run services, update service and
+project IAM policies, create API configs/update the gateway, and act as the service accounts below.
+Project IAM policy access is needed for the Firestore role bindings. Run commands from the repository
+root in one PowerShell session; later steps reuse the variables from step 1.
 Cloud Run and API Gateway use separate locations: `europe-west6` is valid for Cloud Run, but not for
 API Gateway. Set `$GatewayRegion` to the location of the existing gateway; API Gateway currently
 supports `europe-west1` and `europe-west2` in Europe.
@@ -176,6 +177,18 @@ gcloud iam service-accounts create api-gateway-backend `
 The account running these commands must have `roles/iam.serviceAccountUser` on all four accounts
 to attach them to Cloud Run services or the API config. Grant this role to the deployer if it is not
 already available through existing IAM policy.
+
+Both backend runtime identities write metrics documents to Firestore. Grant each the Firestore
+Database User role before deploying; the deployment script applies these same project-level grants.
+
+```powershell
+gcloud projects add-iam-policy-binding $ProjectId `
+  --member "serviceAccount:$DockerRuntimeSa" `
+  --role roles/datastore.user
+gcloud projects add-iam-policy-binding $ProjectId `
+  --member "serviceAccount:$WasmRuntimeSa" `
+  --role roles/datastore.user
+```
 
 ### 2. Build and push both images
 
