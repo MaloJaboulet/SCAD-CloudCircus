@@ -59,5 +59,7 @@ Set the `API_KEY` environment variable when calling through API Gateway.
 
 ## API
 
-See [`../openapi.yaml`](../openapi.yaml). Everything not implemented yet returns `501`
+See [`../openapi.yaml`](../openapi.yaml). Errors use `application/problem+json`.
+The [Jolie metrics service](../metrics/README.md) reads and aggregates events from Firestore.
+Everything not implemented yet returns `501`
 (`GET /metrics`, `/cost`). Errors use `application/problem+json`.
