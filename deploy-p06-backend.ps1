@@ -21,6 +21,14 @@ gcloud run deploy backend-docker `
   --service-account $DockerRuntimeSa `
   --no-allow-unauthenticated
 
+$DockerUrl = [string](gcloud run services describe backend-docker `
+  --region $Region --project $ProjectId `
+  --format='value(status.url)')
+$DockerUrl = $DockerUrl.Trim()
+if (-not $DockerUrl) {
+  throw 'Could not retrieve the backend-docker Cloud Run URL.'
+}
+
 gcloud run deploy backend-wasm `
   --image "$ImageRoot/backend-wasm:latest" `
   --region $Region --project $ProjectId `
