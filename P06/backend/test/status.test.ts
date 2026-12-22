@@ -2,9 +2,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createApp } from '../src/app';
+import { createNodeCompressor } from '../src/node-compression';
 
 test('GET /status reports the current configuration and storage statistics', async () => {
-	const app = createApp('docker');
+	const app = createApp('docker', undefined, createNodeCompressor);
 	const emptyStatus = await app.request('/status');
 
 	assert.equal(emptyStatus.status, 200);
@@ -32,11 +33,13 @@ test('GET /status reports the current configuration and storage statistics', asy
 	const updatedStatus = await app.request('/status');
 
 	assert.equal(updatedStatus.status, 200);
-	assert.deepEqual(await updatedStatus.json(), {
+	const status = await updatedStatus.json();
+	assert.ok(status.storedSizeBytes > 0);
+	assert.deepEqual(status, {
 		configuration,
 		recordCount: 2,
 		rawSizeBytes: 6,
-		storedSizeBytes: 6,
-		reservedTemporaryBytes: 0,
+		storedSizeBytes: status.storedSizeBytes,
+		reservedTemporaryBytes: JSON.stringify(['one', 'two']).length,
 	});
 });

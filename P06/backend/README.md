@@ -45,19 +45,19 @@ For local development with a running Firestore emulator, set `FIRESTORE_PROJECT_
 emulator's project ID and `FIRESTORE_EMULATOR_HOST` to its host and port, such as `127.0.0.1:8080`.
 Set `PORT=8081` for the backend if the emulator uses port 8080.
 
-With Firestore configured, each `POST /search` request writes one sample event to the `metrics`
-collection. Run the test client from `backend/`, passing the backend base URL if it uses a
+With Firestore configured, each successful `POST /search` and `POST /count` request writes one event
+to the `metrics` collection. Run the test client from `backend/`, passing the backend base URL if it uses a
 different port:
 
 ```sh
 node test-firestore.mjs http://localhost:8081
 ```
 
-The search handler returns `501` while search is being implemented. The client checks the
-`X-Sample-Metric-Written` response header, which is set after Firestore accepts the write.
+The client checks the `X-Sample-Metric-Written` response header, which is set after Firestore accepts
+the write. If the write fails, the error is logged and the request is still answered.
 Set the `API_KEY` environment variable when calling through API Gateway.
 
 ## API
 
 See [`../openapi.yaml`](../openapi.yaml). Everything not implemented yet returns `501`
-(gzip, fm-index, `GET /metrics`). Errors use `application/problem+json`.
+(`GET /metrics`, `/cost`). Errors use `application/problem+json`.

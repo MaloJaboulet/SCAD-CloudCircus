@@ -71,6 +71,10 @@ export function createConfigurationRoutes(storage: StorageService) {
 			return problem(context, 422, 'Unprocessable Entity', 'The requested compression configuration is not supported.');
 		}
 
+		if (body.mode === 'conventional' && !storage.supportsConventional) {
+			return problem(context, 422, 'Unprocessable Entity', 'Conventional compression is only available in the Docker backend.');
+		}
+
 		const request: ReconfigureRequest = body;
 		return context.json<ReconfigureResult>(storage.reconfigure(request));
 	});

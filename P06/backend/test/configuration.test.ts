@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import { createApp } from '../src/app';
+import { createNodeCompressor } from '../src/node-compression';
 // @ts-ignore
 import assert from 'node:assert/strict';
 
@@ -100,7 +101,7 @@ test('Wasm GET /configuration returns the active compression configuration', asy
 });
 
 test('PUT /configuration updates the active configuration and reports storage status', async () => {
-	const app = createApp('docker');
+	const app = createApp('docker', undefined, createNodeCompressor);
 	await app.request('/records', {
 		method: 'POST',
 		headers: { 'content-type': 'application/json' },
@@ -120,7 +121,8 @@ test('PUT /configuration updates the active configuration and reports storage st
 	assert.deepEqual(result.status.configuration, newConfiguration);
 	assert.equal(result.status.recordCount, 2);
 	assert.equal(result.status.rawSizeBytes, 6);
-	assert.equal(result.status.storedSizeBytes, 6);
+	assert.ok(result.status.storedSizeBytes > 0);
+	assert.equal(result.status.reservedTemporaryBytes, JSON.stringify(['one', 'two']).length);
 	assert.equal(result.execution.decompressionRequired, false);
 	assert.deepEqual(await (await app.request('/configuration')).json(), newConfiguration);
 });
