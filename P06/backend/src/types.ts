@@ -29,6 +29,18 @@ export type CostReport = Schemas['CostReport'];
 export type MetricsAggregate = Schemas['MetricsAggregate'];
 export type MetricGroup = Schemas['MetricGroup'];
 
+export type Flavour = 'container' | 'wasm';
+
+export interface MetricEvent {
+	timestamp: string;
+	operation: OperationType;
+	flavour: Flavour;
+	configuration: CompressionConfig;
+	rawBytes: number;
+	storedBytes: number;
+	execution: ExecutionInfo;
+}
+
 /** Every operationId in the spec, e.g. 'ingestRecords'. */
 export type OperationId = keyof operations;
 
