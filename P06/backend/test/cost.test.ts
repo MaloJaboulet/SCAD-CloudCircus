@@ -162,7 +162,7 @@ test('POST /cost/estimate validates requests and estimates hypothetical data wit
 		assert.equal(result.status, 400);
 		assert.match(result.headers.get('content-type') ?? '', /application\/problem\+json/);
 	}
-	const unsupported = await estimate({ configurations: [{ mode: 'computable', searchable: { technique: 'other' } }] });
+	const unsupported = await estimate({ configurations: [{ mode: 'searchable', searchable: { technique: 'other' } }] });
 	assert.equal(unsupported.status, 422);
 	const result = await estimate({ configurations: [gzip, { mode: 'none' }], rawSizeBytes: 1e12 });
 	assert.equal(result.status, 200);

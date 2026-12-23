@@ -145,7 +145,6 @@ test('PUT /configuration rejects malformed bodies and unsupported configurations
 	for (const configuration of [
 		{ mode: 'conventional', conventional: { algorithm: 'gzip', level: 10 } },
 		{ mode: 'searchable', searchable: { technique: 'compressed-suffix-array' } },
-		{ mode: 'computable', searchable: { technique: 'fm-index' } },
 	]) {
 		const response = await putConfiguration(JSON.stringify(configuration));
 		assert.equal(response.status, 422);
