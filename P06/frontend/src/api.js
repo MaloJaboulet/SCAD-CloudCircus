@@ -49,7 +49,13 @@ export const api = {
   reconfigure: (requestBody) => unwrap(reconfigure({ body: requestBody })),
   ingest: (records) => unwrap(ingestRecords({ body: { records } })),
   ingestFile: async (file) => {
-    const text = (await file.text()).replace(/^\uFEFF/, '');
+    const bytes = await file.arrayBuffer();
+    let text;
+    try {
+      text = new TextDecoder('utf-8', { fatal: true }).decode(bytes).replace(/^\uFEFF/, '');
+    } catch {
+      text = new TextDecoder('windows-1252').decode(bytes).replace(/^\uFEFF/, '');
+    }
     const records = text.split(/\r\n|\n|\r/).filter((record) => record.length > 0);
     if (records.length === 0) throw new Error('File must contain at least one non-empty record.');
     return unwrap(ingestRecords({ body: { records } }));
