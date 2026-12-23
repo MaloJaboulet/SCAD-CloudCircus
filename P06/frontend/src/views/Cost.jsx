@@ -2,13 +2,26 @@ import { useEffect, useState } from 'react';
 import { api, bytes, configurationLabel } from '../api.js';
 import { Field, Out, Section, Table, useRun } from '../ui.jsx';
 
+const formatCost = (amount, currency) => {
+  if (amount == null) return '–';
+  const isChf = currency === 'CHF';
+  const roundedAmount = isChf ? Math.round(Number(amount) * 20) / 20 : Number(amount);
+  const fractionDigits = isChf ? 2 : 12;
+  return `${currency} ${roundedAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: fractionDigits })}`;
+};
+
+const formatDuration = (durationMs) => (
+  durationMs == null ? '–' : (Math.trunc(Number(durationMs) * 1_000) / 1_000).toFixed(3)
+);
+
 const renderCostTable = (costReport) => (
   <>
     <p>
-      {costReport.currency} · cheapest:{' '}
-      {costReport.cheapestIndex != null
-        ? configurationLabel(costReport.items[costReport.cheapestIndex]?.configuration)
+      Estimated total: {costReport.cheapestIndex != null
+        ? formatCost(costReport.items[costReport.cheapestIndex]?.totalCost, costReport.currency)
         : '–'}
+      {' · cheapest: '}
+      {configurationLabel(costReport.items[costReport.cheapestIndex]?.configuration) || '–'}
     </p>
     <Table
       head={['configuration', 'stored', 'temp reserved', 'peak', 'ratio', 'avg search ms', 'memory', 'compute', 'total']}
@@ -18,10 +31,10 @@ const renderCostTable = (costReport) => (
         bytes(costItem.reservedTemporaryBytes),
         bytes(costItem.peakMemoryBytes),
         costItem.compressionRatio,
-        costItem.avgSearchDurationMs,
-        costItem.memoryCost,
-        costItem.computeCost,
-        costItem.totalCost,
+        formatDuration(costItem.avgSearchDurationMs),
+        formatCost(costItem.memoryCost, costReport.currency),
+        formatCost(costItem.computeCost, costReport.currency),
+        formatCost(costItem.totalCost, costReport.currency),
       ])}
     />
   </>
