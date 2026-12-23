@@ -44,3 +44,10 @@ pre { border: 1px solid var(--fg); padding: 8px; overflow: auto; }
 .metrics-result-details div { min-width: 0; }
 .metrics-result-details dd { margin: 2px 0 0; font-size: 14px; overflow-wrap: anywhere; }
 .metrics-empty { margin: 0; padding: 16px; border: 1px dashed var(--fg); }
+.search-results { display: grid; gap: 8px; margin: 12px 0; }
+.search-result { min-width: 0; border: 1px solid var(--fg); }
+.search-result-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 4px 8px; background: var(--fg); color: var(--bg); font-size: 12px; text-transform: uppercase; }
+.search-result-snippet { margin: 0; padding: 10px 12px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.search-result-snippet code { font: inherit; }
+.search-highlight { background: var(--fg); color: var(--bg); font-weight: bold; }
+.search-empty { margin: 0; padding: 16px; border: 1px dashed var(--fg); }
