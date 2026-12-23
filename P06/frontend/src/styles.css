@@ -30,3 +30,17 @@ th { background: var(--fg); color: var(--bg); font-weight: normal; text-transfor
 pre { border: 1px solid var(--fg); padding: 8px; overflow: auto; }
 .note { margin: 4px 0; }
 .err { margin: 8px 0; padding: 4px 8px; background: var(--fg); color: var(--bg); }
+.metrics-results { display: grid; gap: 12px; margin: 16px 0; }
+.metrics-result-card { border: 1px solid var(--fg); }
+.metrics-result-heading { padding: 8px 12px; background: var(--fg); color: var(--bg); }
+.metrics-result-heading span { font-size: 11px; text-transform: uppercase; }
+.metrics-result-heading h3 { margin: 2px 0 0; font-size: 14px; font-weight: normal; overflow-wrap: anywhere; }
+.metrics-result-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.metrics-result-stat { display: flex; flex-direction: column; justify-content: center; gap: 4px; min-height: 76px; padding: 10px 12px; border-bottom: 1px solid var(--fg); }
+.metrics-result-stat span, .metrics-result-details dt { font-size: 11px; text-transform: uppercase; }
+.metrics-result-stat strong { font-size: 16px; font-weight: normal; overflow-wrap: anywhere; }
+.metrics-result-stat-primary { background: var(--fg); color: var(--bg); }
+.metrics-result-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin: 0; padding: 12px; }
+.metrics-result-details div { min-width: 0; }
+.metrics-result-details dd { margin: 2px 0 0; font-size: 14px; overflow-wrap: anywhere; }
+.metrics-empty { margin: 0; padding: 16px; border: 1px dashed var(--fg); }
