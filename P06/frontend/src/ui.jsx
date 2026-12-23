@@ -37,7 +37,7 @@ export function Table({ head: headers, rows }) {
 
 export const Exec = ({ e: execution }) => execution ? (
   <p className="note">
-    {execution.durationMs} ms · decompression: {String(execution.decompressionRequired)}
+    {execution.durationMs.toFixed(3)} ms · decompression: {String(execution.decompressionRequired)}
     {execution.strategy ? ` · ${execution.strategy}` : ''}
     {execution.peakTemporaryMemoryBytes != null ? ` · temp mem ${execution.peakTemporaryMemoryBytes} B` : ''}
   </p>
