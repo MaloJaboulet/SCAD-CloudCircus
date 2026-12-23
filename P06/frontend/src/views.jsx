@@ -111,17 +111,28 @@ export function Configuration() {
   const [presetsState, runPresets] = useRun();
   const [algorithmsState, runAlgorithms] = useRun();
   const [reconfigurationState, runReconfiguration] = useRun();
-  const [mode, setMode] = useState('none');
-  const [algorithm, setAlgorithm] = useState('zstd');
-  const [level, setLevel] = useState(3);
-  const [technique, setTechnique] = useState('fm-index');
+  const [mode, setMode] = useState('');
+  const [algorithm, setAlgorithm] = useState('');
+  const [level, setLevel] = useState(null);
+  const [technique, setTechnique] = useState('');
   const loadConfigurationData = () => { runCurrentConfiguration(api.getConfiguration); runPresets(api.configurations); runAlgorithms(api.algorithms); };
   useEffect(loadConfigurationData, []);
+  const presets = Array.isArray(presetsState.data) ? presetsState.data : [];
+  const algorithms = Array.isArray(algorithmsState.data) ? algorithmsState.data : [];
+  const modes = [...new Set(presets.map(({ configuration }) => configuration?.mode).filter(Boolean))];
+  const selectedMode = modes.includes(mode) ? mode : modes[0] ?? '';
+  const techniques = [...new Set(presets
+    .filter(({ configuration }) => configuration?.mode === selectedMode)
+    .map(({ configuration }) => configuration?.searchable?.technique)
+    .filter(Boolean))];
+  const selectedTechnique = techniques.includes(technique) ? technique : techniques[0] ?? '';
+  const selectedAlgorithm = algorithms.find(({ name }) => name === algorithm) ?? algorithms[0];
+  const selectedLevel = level ?? selectedAlgorithm?.defaultLevel ?? '';
   const applyConfiguration = async (configuration) => { await runReconfiguration(() => api.reconfigure(configuration)); runCurrentConfiguration(api.getConfiguration); };
   const applyManualConfiguration = () => {
-    const configuration = { mode };
-    if (mode === 'conventional') configuration.conventional = { algorithm, level: Number(level) };
-    if (mode === 'searchable' || mode === 'computable') configuration.searchable = { technique };
+    const configuration = { mode: selectedMode };
+    if (selectedMode === 'conventional') configuration.conventional = { algorithm: selectedAlgorithm.name, level: Number(selectedLevel) };
+    if (selectedMode === 'searchable' || selectedMode === 'computable') configuration.searchable = { technique: selectedTechnique };
     applyConfiguration(configuration);
   };
   return (
@@ -156,28 +167,31 @@ export function Configuration() {
       </Section>
       <Section title="Custom configuration">
         <Field label="Mode">
-          <select value={mode} onChange={(event) => setMode(event.target.value)}>
-            <option>none</option><option>conventional</option><option>searchable</option><option>computable</option>
+          <select value={selectedMode} onChange={(event) => setMode(event.target.value)} disabled={!modes.length}>
+            {modes.map((modeOption) => <option key={modeOption} value={modeOption}>{modeOption}</option>)}
           </select>
         </Field>
-        {mode === 'conventional' && (
+        {selectedMode === 'conventional' && (
           <>
             <Field label="Algorithm">
-              <select value={algorithm} onChange={(event) => setAlgorithm(event.target.value)}>
-                {['gzip', 'zstd', 'lz4', 'brotli', 'bzip2', 'xz'].map((algorithmName) => <option key={algorithmName}>{algorithmName}</option>)}
+              <select value={selectedAlgorithm?.name ?? ''} onChange={(event) => { setAlgorithm(event.target.value); setLevel(null); }} disabled={!algorithms.length}>
+                {algorithms.map((algorithmInfo) => <option key={algorithmInfo.name} value={algorithmInfo.name}>{algorithmInfo.name}</option>)}
               </select>
             </Field>
-            <Field label="Level"><input type="number" min="0" max="22" value={level} onChange={(event) => setLevel(event.target.value)} /></Field>
+            <Field label="Level"><input type="number" min={selectedAlgorithm?.minLevel} max={selectedAlgorithm?.maxLevel} value={selectedLevel} disabled={!selectedAlgorithm} onChange={(event) => {
+              const value = event.target.value;
+              setLevel(value === '' ? '' : Math.max(selectedAlgorithm.minLevel, Math.min(Number(value), selectedAlgorithm.maxLevel)));
+            }} /></Field>
           </>
         )}
-        {(mode === 'searchable' || mode === 'computable') && (
+        {(selectedMode === 'searchable' || selectedMode === 'computable') && (
           <Field label="Technique">
-            <select value={technique} onChange={(event) => setTechnique(event.target.value)}>
-              <option>fm-index</option><option>compressed-suffix-array</option><option>other</option>
+            <select value={selectedTechnique} onChange={(event) => setTechnique(event.target.value)} disabled={!techniques.length}>
+              {techniques.map((techniqueOption) => <option key={techniqueOption} value={techniqueOption}>{techniqueOption}</option>)}
             </select>
           </Field>
         )}
-        <button onClick={applyManualConfiguration}>Apply (re-encodes all data)</button>
+        <button disabled={!selectedMode || (selectedMode === 'conventional' && !selectedAlgorithm) || ((selectedMode === 'searchable' || selectedMode === 'computable') && !selectedTechnique)} onClick={applyManualConfiguration}>Apply (re-encodes all data)</button>
         <Out s={reconfigurationState} render={(reconfigurationResult) => (
           <>
             <p>{configurationLabel(reconfigurationResult.status.configuration)} · stored {bytes(reconfigurationResult.status.storedSizeBytes)} · ratio {reconfigurationResult.status.compressionRatio}</p>
