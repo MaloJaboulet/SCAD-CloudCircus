@@ -86,8 +86,14 @@ export function createConfigurationRoutes(storage: StorageService) {
 	return configuration;
 }
 
-export function isCompressionConfig(body: unknown): body is CompressionConfig {
-	if (typeof body !== 'object' || body === null || !('mode' in body)) {
+export type CompressionConfigCandidate = {
+	mode: string;
+	conventional?: { algorithm: string; level: number };
+	searchable?: { technique: string };
+};
+
+export function isCompressionConfig(body: unknown): body is CompressionConfigCandidate {
+	if (typeof body !== 'object' || body === null || !('mode' in body) || typeof body.mode !== 'string') {
 		return false;
 	}
 
@@ -96,16 +102,10 @@ export function isCompressionConfig(body: unknown): body is CompressionConfig {
 		case 'none':
 			return !('conventional' in configuration) && !('searchable' in configuration);
 		case 'conventional': {
-			if ('searchable' in configuration || typeof configuration.conventional !== 'object' || configuration.conventional === null) {
-				return false;
-			}
-
-			const conventional = configuration.conventional as Record<string, unknown>;
-			return typeof conventional.algorithm === 'string'
-				&& typeof conventional.level === 'number'
-				&& Number.isInteger(conventional.level)
-				&& conventional.level >= 0
-				&& conventional.level <= 22;
+			return !('searchable' in configuration) && isConventionalOptions(configuration.conventional);
+		}
+		case 'searchable': {
+			return !('conventional' in configuration) && isSearchableOptions(configuration.searchable);
 		}
 		case 'searchable': {
 			if ('conventional' in configuration || typeof configuration.searchable !== 'object' || configuration.searchable === null) {
@@ -116,11 +116,12 @@ export function isCompressionConfig(body: unknown): body is CompressionConfig {
 			return searchable.technique === 'fm-index';
 		}
 		default:
-			return false;
+			return ('searchable' in configuration && !('conventional' in configuration) && isSearchableOptions(configuration.searchable))
+				|| ('conventional' in configuration && !('searchable' in configuration) && isConventionalOptions(configuration.conventional));
 	}
 }
 
-export function isSupportedConfiguration(configuration: CompressionConfig): boolean {
+export function isSupportedConfiguration(configuration: CompressionConfigCandidate): configuration is CompressionConfig {
 	switch (configuration.mode) {
 		case 'none':
 			return true;
@@ -134,5 +135,19 @@ export function isSupportedConfiguration(configuration: CompressionConfig): bool
 		}
 		case 'searchable':
 			return configuration.searchable?.technique === 'fm-index';
+		default:
+			return false;
 	}
+}
+
+function isConventionalOptions(value: unknown): value is { algorithm: string; level: number } {
+	if (typeof value !== 'object' || value === null) return false;
+	const conventional = value as Record<string, unknown>;
+	return typeof conventional.algorithm === 'string'
+		&& typeof conventional.level === 'number'
+		&& Number.isInteger(conventional.level);
+}
+
+function isSearchableOptions(value: unknown): value is { technique: string } {
+	return typeof value === 'object' && value !== null && typeof (value as Record<string, unknown>).technique === 'string';
 }
