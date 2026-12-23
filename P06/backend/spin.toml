@@ -11,6 +11,9 @@ description = "RAMageddon-Safe Analytics API: WASM container that answers until 
 [variables]
 docker_backend_url = { default = "" } # empty = never forward, always answer locally
 docker_auth = { default = "none" }    # "gcp" = send a Cloud Run ID token to the Docker backend
+firestore_project_id = { default = "scad-p06" }
+firestore_database_id = { default = "scad-p06-db" }
+firestore_access_token = { default = "", secret = true } # local development; Cloud Run uses its service account
 
 [[trigger.http]]
 route = "/..."
@@ -23,6 +26,7 @@ key_value_stores = ["default"]
 allowed_outbound_hosts = [
   "https://*.run.app",                  # Docker backend on Cloud Run
   "http://metadata.google.internal",    # ID token for the Docker backend
+  "https://firestore.googleapis.com",
   "http://localhost:8081",              # Docker backend when testing locally
   "http://host.docker.internal:8081",   # same, from inside the WASM container
 ]
@@ -30,6 +34,9 @@ allowed_outbound_hosts = [
 [component.backend-wasm.variables]
 docker_backend_url = "{{ docker_backend_url }}"
 docker_auth = "{{ docker_auth }}"
+firestore_project_id = "{{ firestore_project_id }}"
+firestore_database_id = "{{ firestore_database_id }}"
+firestore_access_token = "{{ firestore_access_token }}"
 
 [component.backend-wasm.build]
 command = "npm run build:wasm"

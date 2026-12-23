@@ -2,19 +2,22 @@
 
 One Hono app (`src/app.ts`) is built for two containers:
 
-| Container        | Runtime                  | Image from        | Role                                                         |
+| Service          | Runtime                  | Image from        | Role                                                         |
 |------------------|--------------------------|-------------------|--------------------------------------------------------------|
-| `backend-wasm`   | Spin (WebAssembly)       | `Dockerfile.wasm` | Only backend behind API Gateway. Starts fast and answers while Docker starts. |
+| `backend-wasm`   | Spin (WebAssembly)       | `Dockerfile.wasm` | Default backend behind API Gateway. Starts fast and answers while Docker starts. |
 | `backend-docker` | Node.js (`@hono/node-server`) | `Dockerfile.node` | Takes over as soon as it is ready.                        |
+| `metrics`        | Jolie                    | `P06/metrics`     | Handles `GET /metrics` directly from API Gateway.         |
 
 ```
 client ──► API Gateway ──► backend-wasm ──(Docker ready?)──► yes: forward ──► backend-docker
             (X-API-Key)                                  └─► no:  answer locally
+         └─ GET /metrics ──► metrics (Jolie)
 ```
 
 Every response has an `X-Served-By: wasm | docker` header, so you can see which container answered.
 
-All endpoints except `GET /health` are skeletons that return `501 Not Implemented` (application/problem+json).
+All backend endpoints except `GET /health` are skeletons that return `501 Not Implemented` (application/problem+json).
+API Gateway routes `GET /metrics` directly to Jolie, which validates the forwarded `X-API-Key`.
 
 ### How the switch works (`src/proxy.ts`)
 
@@ -72,14 +75,24 @@ P06/
 
 With Docker Desktop running, run these commands from the repository root in PowerShell.
 The WASM service can run by itself; it answers locally until a Docker backend URL is configured.
-If `backend-wasm` already exists, use `docker start backend-wasm` if it is stopped instead of rerunning
-`docker run`; remove and recreate it only when you intend to replace that container.
+For local Firestore writes, first run `gcloud auth application-default login` if application default
+credentials are not already configured. The following one-liner writes a short-lived access token
+to `.env.firestore` in the repository root. It replaces that file without changing an existing `.env`.
+The account must have permission to write to Firestore.
 
 ```powershell
 docker build -f P06\backend\Dockerfile.wasm -t backend-wasm:local P06
-docker run -d --name backend-wasm -p 8080:8080 backend-wasm:local
+$token = gcloud auth application-default print-access-token; if ($LASTEXITCODE -eq 0) { "SPIN_VARIABLE_FIRESTORE_ACCESS_TOKEN=$token" | Set-Content -Encoding ascii .env.firestore }
+docker run -d --name backend-wasm -p 8080:8080 --env-file .env.firestore backend-wasm:local
 curl.exe -i http://127.0.0.1:8080/health
+node P06/backend/test-firestore.mjs
 ```
+
+The token expires; rerun the one-liner and recreate the container (`docker stop backend-wasm` and
+`docker rm backend-wasm`) before `docker run` to use a fresh token. Docker does not reload env files
+for an existing container. To include settings from an existing `.env`, add `--env-file .env` to
+the `docker run` command. Do not commit `.env.firestore`. On Cloud Run, leave the token variable
+unset: the app obtains a token from the attached service account through the metadata server.
 
 For the full local switch, run both containers. WASM listens on port 8080 and forwards to
 the Node container on port 8081 when it is healthy. Stop/remove an existing standalone `backend-wasm`
@@ -91,6 +104,7 @@ docker build -f P06\backend\Dockerfile.wasm -t backend-wasm:local P06
 
 docker run -d --name backend-docker -p 8081:8080 backend-docker:local
 docker run -d --name backend-wasm -p 8080:8080 `
+  --env-file .env.firestore `
   -e SPIN_VARIABLE_DOCKER_BACKEND_URL=http://host.docker.internal:8081 `
   backend-wasm:local
 
@@ -106,15 +120,16 @@ Only the hosts in `allowed_outbound_hosts` in `spin.toml` can be called from the
 
 Cloud Run backend services require IAM authentication. The API Gateway URL remains the
 client-facing endpoint and continues to enforce `X-API-Key`; callers cannot bypass that check by
-calling either Cloud Run URL directly. Leave Cloud Run ingress at its default `all` so API Gateway
+calling any Cloud Run URL directly. Leave Cloud Run ingress at its default `all` so API Gateway
 can reach the backends; the Cloud Run URLs are network-reachable, but IAM rejects requests without
 an authorized identity. The API Gateway endpoint itself remains externally reachable.
 
 Prerequisites: `gcloud` and Docker are installed, you are authenticated to Google Cloud, and the
 Artifact Registry repository `scad`, API `scad-p06-gateway`, and gateway `p06-gateway` already exist.
-The deploying account needs permission to push images, deploy Cloud Run services, update service IAM
-policies, create API configs/update the gateway, and act as the service accounts below. Run commands
-from the repository root in one PowerShell session; later steps reuse the variables from step 1.
+The deploying account needs permission to push images, deploy Cloud Run services, update service and
+project IAM policies, create API configs/update the gateway, and act as the service accounts below.
+Project IAM policy access is needed for the Firestore role bindings. Run commands from the repository
+root in one PowerShell session; later steps reuse the variables from step 1.
 Cloud Run and API Gateway use separate locations: `europe-west6` is valid for Cloud Run, but not for
 API Gateway. Set `$GatewayRegion` to the location of the existing gateway; API Gateway currently
 supports `europe-west1` and `europe-west2` in Europe.
@@ -127,7 +142,8 @@ Use separate identities so each caller can invoke only its next service in the r
 |---|---|---|
 | `backend-docker-runtime` | Node Cloud Run service | None required |
 | `backend-wasm-runtime` | WASM Cloud Run service | `backend-docker` only |
-| `api-gateway-backend` | API Gateway API config | `backend-wasm` only |
+| `metrics` | Jolie Cloud Run service | None required |
+| `api-gateway-backend` | API Gateway API config | `backend-wasm` and `metrics` |
 
 Create the accounts once. If an account already exists, skip its create command and reuse it.
 
@@ -142,6 +158,7 @@ $RegistryHost = "${Region}-docker.pkg.dev"
 $ImageRoot = "$RegistryHost/$ProjectId/scad"
 $DockerRuntimeSa = "backend-docker-runtime@$ProjectId.iam.gserviceaccount.com"
 $WasmRuntimeSa = "backend-wasm-runtime@$ProjectId.iam.gserviceaccount.com"
+$MetricsRuntimeSa = "metrics@$ProjectId.iam.gserviceaccount.com"
 $GatewayBackendSa = "api-gateway-backend@$ProjectId.iam.gserviceaccount.com"
 
 gcloud config set project $ProjectId
@@ -151,13 +168,27 @@ gcloud iam service-accounts create backend-docker-runtime `
   --project $ProjectId --display-name 'Cloud Run Node runtime'
 gcloud iam service-accounts create backend-wasm-runtime `
   --project $ProjectId --display-name 'Cloud Run WASM runtime'
+gcloud iam service-accounts create metrics `
+  --project $ProjectId --display-name 'Cloud Run Jolie metrics runtime'
 gcloud iam service-accounts create api-gateway-backend `
   --project $ProjectId --display-name 'API Gateway backend caller'
 ```
 
-The account running these commands must have `roles/iam.serviceAccountUser` on all three accounts
+The account running these commands must have `roles/iam.serviceAccountUser` on all four accounts
 to attach them to Cloud Run services or the API config. Grant this role to the deployer if it is not
 already available through existing IAM policy.
+
+Both backend runtime identities write metrics documents to Firestore. Grant each the Firestore
+Database User role before deploying; the deployment script applies these same project-level grants.
+
+```powershell
+gcloud projects add-iam-policy-binding $ProjectId `
+  --member "serviceAccount:$DockerRuntimeSa" `
+  --role roles/datastore.user
+gcloud projects add-iam-policy-binding $ProjectId `
+  --member "serviceAccount:$WasmRuntimeSa" `
+  --role roles/datastore.user
+```
 
 ### 2. Build and push both images
 
@@ -212,13 +243,19 @@ gcloud run services add-iam-policy-binding backend-wasm `
   --role roles/run.invoker
 ```
 
-### 5. Point API Gateway at the private WASM service
+### 5. Point API Gateway at the private services
 
-In `P06/openapi.yaml`, set `x-google-api-management.backends.backend-wasm.address` to the exact
-`$WasmUrl` printed in step 4. Create a new API config using the gateway backend identity, then deploy
-that config to the existing gateway:
+Deploy the private Jolie service with `deploy-p06-metrics.ps1`; the script grants the gateway
+identity permission to invoke it. In `P06/openapi.yaml`, set the `backend-wasm` and `metrics`
+backend addresses to the URLs returned by Cloud Run. The `/metrics` operation selects the Jolie
+backend, while other API operations continue using `backend-wasm`. Create a new API config using the
+gateway backend identity, then deploy that config to the existing gateway:
 
 ```powershell
+$MetricsUrl = (gcloud run services describe metrics `
+  --region $Region --project $ProjectId --format='value(status.url)').Trim()
+Write-Host "Set the metrics backend address in P06/openapi.yaml to $MetricsUrl"
+
 $ConfigId = "p06-config-$([DateTimeOffset]::UtcNow.ToUnixTimeSeconds())"
 gcloud api-gateway api-configs create $ConfigId `
   --api $ApiId --project $ProjectId `
@@ -230,12 +267,13 @@ gcloud api-gateway gateways update $GatewayId `
 ```
 
 The API config's backend-auth service account sends the ID token that Cloud Run requires. Its
-`roles/run.invoker` grant is scoped to `backend-wasm`; the WASM runtime identity's grant is scoped to
-`backend-docker`.
+`roles/run.invoker` grants are scoped to `backend-wasm` and `metrics`; the WASM runtime identity's
+grant is scoped to `backend-docker`. The `deploy-p06-metrics.ps1` script grants the gateway identity
+invoker access to the private Jolie service.
 
 ### 6. Verify access
 
-Check both service IAM policies. Neither should grant `roles/run.invoker` to `allUsers` or
+Check all three service IAM policies. None should grant `roles/run.invoker` to `allUsers` or
 `allAuthenticatedUsers`; remove any such existing binding before considering the deployment private.
 Also check for project-level invoker grants to these public principals, since inherited IAM grants
 can make a service callable despite a private service-level policy.
@@ -243,15 +281,17 @@ can make a service callable despite a private service-level policy.
 ```powershell
 gcloud run services get-iam-policy backend-wasm --region $Region --project $ProjectId
 gcloud run services get-iam-policy backend-docker --region $Region --project $ProjectId
+gcloud run services get-iam-policy metrics --region $Region --project $ProjectId
 ```
 
-Unauthenticated direct requests to both Cloud Run URLs should return `403`. The gateway's health
+Unauthenticated direct requests to all three Cloud Run URLs should return `403`. The gateway's health
 route is configured without an API key in `P06/openapi.yaml` and should return `200`; other routes
 continue to require `X-API-Key`.
 
 ```powershell
 curl.exe -i "$WasmUrl/health"
 curl.exe -i "$DockerUrl/health"
+curl.exe -i "$MetricsUrl/metrics"
 $GatewayHost = (gcloud api-gateway gateways describe $GatewayId `
   --location $GatewayRegion --project $ProjectId --format='value(defaultHostname)').Trim()
 curl.exe -i "https://$GatewayHost/health"
