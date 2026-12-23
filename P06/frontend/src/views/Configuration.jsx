@@ -45,7 +45,7 @@ export function Configuration() {
         level: Number(selectedLevel),
       };
     }
-    if (selectedMode === 'searchable' || selectedMode === 'computable') {
+    if (selectedMode === 'searchable') {
       configuration.searchable = { technique: selectedTechnique };
     }
     applyConfiguration(configuration);
@@ -149,7 +149,7 @@ export function Configuration() {
             </Field>
           </>
         )}
-        {(selectedMode === 'searchable' || selectedMode === 'computable') && (
+        {(selectedMode === 'searchable') && (
           <Field label="Technique">
             <select
               value={selectedTechnique}
@@ -166,7 +166,7 @@ export function Configuration() {
           disabled={
             !selectedMode
             || (selectedMode === 'conventional' && !selectedAlgorithm)
-            || ((selectedMode === 'searchable' || selectedMode === 'computable') && !selectedTechnique)
+            || ((selectedMode === 'searchable') && !selectedTechnique)
           }
           onClick={applyManualConfiguration}
         >
