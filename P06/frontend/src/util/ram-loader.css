@@ -1,0 +1,23 @@
+.ram {
+	display: inline-grid;
+	width: 36px;
+	height: 36px;
+	place-items: center;
+	vertical-align: middle;
+}
+
+.ram-stick {
+	animation: ram-spin 1.6s steps(8) infinite;
+}
+
+@keyframes ram-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.ram-stick {
+		animation: none;
+	}
+}

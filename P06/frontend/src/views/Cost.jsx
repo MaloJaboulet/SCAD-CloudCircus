@@ -44,9 +44,9 @@ export function Cost() {
   }, null, 2));
 
   useEffect(() => {
-    api.getAssumptions()
-      .then(setAssumptionsForm)
-      .catch((error) => runAssumptions(() => Promise.reject(error)));
+    runAssumptions(async () => {
+      setAssumptionsForm(await api.getAssumptions());
+    });
   }, []);
 
   const updateAssumptionField = (fieldName, isNumeric = false) => (event) => {
