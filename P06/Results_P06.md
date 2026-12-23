@@ -58,8 +58,8 @@ How to run and deploy: [deployment.md](backend/deployment.md)
 
 We planned the tech stack and the architecture ourselves. The implementation was done with AI tools.
 
-| AI tool                    | Purpose        | Application Area                           |
-|----------------------------|----------------|--------------------------------------------|
-| Claude Code, ChatGPT Codex | Implementation | Code of all components, based on our plan. |
-| Claude Code, ChatGPT Codex | FM-index       | Fully AI-generated.                        |
-| Claude Code                | Documentation  | Deployment documentation.                  |
+| AI tool                    | Purpose        | Application Area                                                               |
+|----------------------------|----------------|--------------------------------------------------------------------------------|
+| Claude Code, ChatGPT Codex | Implementation | Code of all components, based on our plan.                                     |
+| Claude Code, ChatGPT Codex | FM-index       | Fully AI-generated, as we did not find a usable library for the implementation |
+| Claude Code                | Documentation  | Deployment documentation.                                                      |
