@@ -555,9 +555,6 @@ components:
           type: integer
           format: int64
           description: Extra RAM that must be reserved for decompression-based operations
-        updatedAt:
-          type: string
-          format: date-time
     IngestRequest:
       type: object
       required: [records]
@@ -585,17 +582,32 @@ components:
           description: Execution strategy used, e.g. direct-on-compressed or decompress-then-scan
     IngestResult:
       type: object
-      required: [ingestedRecords, rawBytes, storedBytes, execution]
+      required: [ingestedRecords, ingestedRawBytes, ingestedStoredBytes, totalRecords, rawBytes, storedBytes, execution]
       properties:
         ingestedRecords:
           type: integer
           format: int64
+          description: Number of records in this ingest request
+        ingestedRawBytes:
+          type: integer
+          format: int64
+          description: Raw UTF-8 size of records in this ingest request
+        ingestedStoredBytes:
+          type: integer
+          format: int64
+          description: Stored size of the block created for this ingest request
+        totalRecords:
+          type: integer
+          format: int64
+          description: Total number of records stored after this ingest request
         rawBytes:
           type: integer
           format: int64
+          description: Total raw UTF-8 size of all stored records after this ingest request
         storedBytes:
           type: integer
           format: int64
+          description: Total stored size of all records after this ingest request
         execution:
           $ref: '#/components/schemas/ExecutionInfo'
     ReconfigureResult:

@@ -40,6 +40,7 @@ test('GET /status reports the current configuration and storage statistics', asy
 		recordCount: 2,
 		rawSizeBytes: 6,
 		storedSizeBytes: status.storedSizeBytes,
+		compressionRatio: 6 / status.storedSizeBytes,
 		reservedTemporaryBytes: JSON.stringify(['one', 'two']).length,
 	});
 });

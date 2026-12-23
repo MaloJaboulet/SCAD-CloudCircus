@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api, bytes, configurationLabel } from '../api.js';
+import { api, bytes, configurationLabel, formatRatio } from '../api.js';
 import { Field, Out, Section, Table, useRun } from '../ui.jsx';
 
 const formatCost = (amount, currency) => {
@@ -30,7 +30,7 @@ const renderCostTable = (costReport) => (
         bytes(costItem.storedBytes),
         bytes(costItem.reservedTemporaryBytes),
         bytes(costItem.peakMemoryBytes),
-        costItem.compressionRatio,
+        formatRatio(costItem.compressionRatio),
         formatDuration(costItem.avgSearchDurationMs),
         formatCost(costItem.memoryCost, costReport.currency),
         formatCost(costItem.computeCost, costReport.currency),
