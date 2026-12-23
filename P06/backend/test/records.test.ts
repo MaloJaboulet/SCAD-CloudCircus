@@ -15,12 +15,19 @@ test('POST /records appends records in memory and DELETE /records clears them', 
 	const firstJson = await first.json();
 	assert.equal(first.status, 201);
 	assert.equal(firstJson.ingestedRecords, 2);
+	assert.equal(firstJson.ingestedRawBytes, 6);
+	assert.equal(firstJson.ingestedStoredBytes, 6);
+	assert.equal(firstJson.totalRecords, 2);
 
 	console.log(firstJson);
 
 	const appended = await postRecords(['three']);
 	const appendedJson = await appended.json();
 	assert.equal(appended.status, 201);
+	assert.equal(appendedJson.ingestedRecords, 1);
+	assert.equal(appendedJson.ingestedRawBytes, 5);
+	assert.equal(appendedJson.ingestedStoredBytes, 5);
+	assert.equal(appendedJson.totalRecords, 3);
 	assert.equal(appendedJson.rawBytes, 11);
 
 	console.log(appendedJson);
