@@ -79,6 +79,45 @@ export class BitVector {
 		}
 		return { bit, rank: rank + remaining };
 	}
+
+	/** Reverse of access: the index of the n-th (from 0) bit with the given value. */
+	select(bit: 0 | 1, n: number): number {
+		const bitsPerCheckpoint = BLOCKS_PER_CHECKPOINT * BLOCK_BITS;
+		const countBefore = (checkpoint: number) =>
+			bit ? this.checkpointOnes[checkpoint] : checkpoint * bitsPerCheckpoint - this.checkpointOnes[checkpoint];
+
+		// Binary search for the last checkpoint with at most n such bits before it.
+		let low = 0;
+		let high = this.checkpointOnes.length - 1;
+		while (low < high) {
+			const middle = (low + high + 1) >>> 1;
+			if (countBefore(middle) <= n) low = middle;
+			else high = middle - 1;
+		}
+
+		let left = n - countBefore(low);
+		let codeStart = this.checkpointCodes[low];
+		let block = low * BLOCKS_PER_CHECKPOINT;
+		let ones = readBits(this.counts, block * COUNT_BITS, COUNT_BITS);
+		for (let count = bit ? ones : BLOCK_BITS - ones; count <= left; count = bit ? ones : BLOCK_BITS - ones) {
+			left -= count;
+			codeStart += CODE_BITS[ones];
+			block++;
+			ones = readBits(this.counts, block * COUNT_BITS, COUNT_BITS);
+		}
+
+		// Decode the block from its highest to its lowest bit, so count the wanted bits from the end.
+		let code = readBits(this.codes, codeStart, CODE_BITS[ones]);
+		let fromEnd = (bit ? ones : BLOCK_BITS - ones) - left;
+		let i = BLOCK_BITS;
+		while (fromEnd > 0) {
+			i--;
+			const isOne = ones > 0 && code >= BINOMIAL[i][ones];
+			if (isOne) code -= BINOMIAL[i][ones--];
+			if (isOne === (bit === 1)) fromEnd--;
+		}
+		return block * BLOCK_BITS + i;
+	}
 }
 
 function writeBits(words: Uint32Array, position: number, value: number, width: number): void {

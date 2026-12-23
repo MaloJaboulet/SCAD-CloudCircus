@@ -56,6 +56,16 @@ export class WaveletTree {
 		return { symbol: node.symbol, rank: index };
 	}
 
+	/** Reverse of access: the index of the n-th (from 0) occurrence of the symbol. */
+	select(symbol: number, n: number): number {
+		const path = this.paths[symbol];
+		const nodes = [this.root];
+		for (const bit of path) nodes.push(nodes[nodes.length - 1].children![bit]);
+		let index = n;
+		for (let depth = path.length - 1; depth >= 0; depth--) index = nodes[depth].bits!.select(path[depth] as 0 | 1, index);
+		return index;
+	}
+
 	private collectPaths(node: TreeNode, path: number[]): void {
 		if (!node.children) this.paths[node.symbol] = path;
 		else node.children.forEach((child, bit) => this.collectPaths(child, [...path, bit]));
