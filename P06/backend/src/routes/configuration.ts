@@ -113,9 +113,7 @@ export function isCompressionConfig(body: unknown): body is CompressionConfig {
 			}
 
 			const searchable = configuration.searchable as Record<string, unknown>;
-			return searchable.technique === 'fm-index'
-				|| searchable.technique === 'compressed-suffix-array'
-				|| searchable.technique === 'other';
+			return searchable.technique === 'fm-index';
 		}
 		default:
 			return false;

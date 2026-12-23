@@ -157,12 +157,12 @@ test('POST /cost/estimate measures alternatives and preserves the live records a
 test('POST /cost/estimate validates requests and estimates hypothetical data without allocating it', async () => {
 	const app = createApp('docker', undefined, createNodeCompressor);
 	const estimate = (body: unknown) => app.request('/cost/estimate', { method: 'POST', body: JSON.stringify(body) });
-	for (const body of [{ configurations: [] }, { configurations: [{ mode: 'none' }], rawSizeBytes: -1 }, { configurations: [null] }]) {
+	for (const body of [{ configurations: [] }, { configurations: [{ mode: 'none' }], rawSizeBytes: -1 }, { configurations: [null] }, { configurations: [{ mode: 'searchable', searchable: { technique: 'unknown' } }] }]) {
 		const result = await estimate(body);
 		assert.equal(result.status, 400);
 		assert.match(result.headers.get('content-type') ?? '', /application\/problem\+json/);
 	}
-	const unsupported = await estimate({ configurations: [{ mode: 'searchable', searchable: { technique: 'other' } }] });
+	const unsupported = await estimate({ configurations: [{ mode: 'conventional', conventional: { algorithm: 'gzip', level: 10 } }] });
 	assert.equal(unsupported.status, 422);
 	const result = await estimate({ configurations: [gzip, { mode: 'none' }], rawSizeBytes: 1e12 });
 	assert.equal(result.status, 200);

@@ -136,7 +136,7 @@ test('PUT /configuration rejects malformed bodies and unsupported configurations
 			body,
 		});
 
-	for (const body of ['{', JSON.stringify({ mode: 'unknown' }), JSON.stringify({ mode: 'conventional', conventional: { algorithm: 'gzip' } })]) {
+	for (const body of ['{', JSON.stringify({ mode: 'unknown' }), JSON.stringify({ mode: 'searchable', searchable: { technique: 'unknown' } }), JSON.stringify({ mode: 'conventional', conventional: { algorithm: 'gzip' } })]) {
 		const response = await putConfiguration(body);
 		assert.equal(response.status, 400);
 		assert.match(response.headers.get('content-type') ?? '', /application\/problem\+json/);
@@ -144,7 +144,6 @@ test('PUT /configuration rejects malformed bodies and unsupported configurations
 
 	for (const configuration of [
 		{ mode: 'conventional', conventional: { algorithm: 'gzip', level: 10 } },
-		{ mode: 'searchable', searchable: { technique: 'compressed-suffix-array' } },
 	]) {
 		const response = await putConfiguration(JSON.stringify(configuration));
 		assert.equal(response.status, 422);
