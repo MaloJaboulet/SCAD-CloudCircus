@@ -14,6 +14,8 @@ import type {
 	StorageStatus,
 } from '../types';
 
+type StorageMeasurement = Pick<StorageStatus, 'storedSizeBytes' | 'reservedTemporaryBytes'> & { active: boolean };
+
 const SEARCH_STRATEGIES: Record<CompressionMode, string> = {
 	none: 'scan-uncompressed',
 	conventional: 'decompress-then-scan',
@@ -53,6 +55,24 @@ export class StorageService {
 			storedSizeBytes: this.storedBytes(),
 			reservedTemporaryBytes: this.temporaryBytes(),
 		};
+	}
+
+	/** Measures alternative encodings of the current records without changing the stored blocks. */
+	measureStorage(configurations: CompressionConfig[]): StorageMeasurement[] {
+		const current = this.getStatus();
+		let records: string[] | undefined;
+		return configurations.map((configuration) => {
+			const active = configuration.mode === current.configuration.mode
+				&& configuration.conventional?.algorithm === current.configuration.conventional?.algorithm
+				&& configuration.conventional?.level === current.configuration.conventional?.level
+				&& configuration.searchable?.technique === current.configuration.searchable?.technique;
+			if (active) return { active, storedSizeBytes: current.storedSizeBytes, reservedTemporaryBytes: current.reservedTemporaryBytes };
+			if (configuration.mode === 'none') return { active, storedSizeBytes: this.rawBytes, reservedTemporaryBytes: 0 };
+			if (this.blocks.length === 0) return { active, storedSizeBytes: 0, reservedTemporaryBytes: 0 };
+			records ??= this.blocks.flatMap((block) => block.toRecords());
+			const block = this.createBlock(records, configuration);
+			return { active, storedSizeBytes: block.storedBytes, reservedTemporaryBytes: block.temporaryBytes };
+		});
 	}
 
 	/** Changes the configuration and converts all stored records into one new block. */

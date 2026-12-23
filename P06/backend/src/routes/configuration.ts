@@ -86,7 +86,7 @@ export function createConfigurationRoutes(storage: StorageService) {
 	return configuration;
 }
 
-function isCompressionConfig(body: unknown): body is CompressionConfig {
+export function isCompressionConfig(body: unknown): body is CompressionConfig {
 	if (typeof body !== 'object' || body === null || !('mode' in body)) {
 		return false;
 	}
@@ -123,7 +123,7 @@ function isCompressionConfig(body: unknown): body is CompressionConfig {
 	}
 }
 
-function isSupportedConfiguration(configuration: CompressionConfig): boolean {
+export function isSupportedConfiguration(configuration: CompressionConfig): boolean {
 	switch (configuration.mode) {
 		case 'none':
 			return true;

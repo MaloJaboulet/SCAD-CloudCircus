@@ -20,11 +20,11 @@ function spinState(): ProxyState {
 }
 
 async function handle(req: Request): Promise<Response> {
+	const state = spinState();
 	const app = createApp('wasm', createFirestoreRestMetricsStore(
 		Variables.get('firestore_project_id') ?? 'scad-p06', Variables.get('firestore_database_id') ?? 'scad-p06-db', Variables.get('firestore_access_token') ?? '',
-	));
+	), undefined, state);
 	const dockerUrl = Variables.get('docker_backend_url') ?? '';
-	const state = spinState();
 	const auth = Variables.get('docker_auth') ?? 'none';
 
 	return handleWithDockerFallback(req, (r) => app.fetch(r), {

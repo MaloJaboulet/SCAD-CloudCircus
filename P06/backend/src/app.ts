@@ -5,7 +5,7 @@ import type { MetricEvent } from './types';
 import { problem } from './problem';
 import { StorageService } from './util/storageservice';
 import { createConfigurationRoutes } from './routes/configuration';
-import { createCostRoutes } from './routes/cost';
+import { createCostRoutes, type CostAssumptionsState } from './routes/cost';
 import { createDataRoutes } from './routes/data';
 import { metrics } from './routes/metrics';
 import { createSystemRoutes } from './routes/system';
@@ -26,7 +26,12 @@ export type BackendEnv = {
  * The API key (X-API-Key) is checked by Google API Gateway, not here.
  * Without `createCompressor`, conventional compression is not available.
  */
-export function createApp(runtime: Runtime, metricsStore?: MetricsStore, createCompressor?: CompressorFactory) {
+export function createApp(
+	runtime: Runtime,
+	metricsStore?: MetricsStore,
+	createCompressor?: CompressorFactory,
+	costAssumptionsState?: CostAssumptionsState,
+) {
 	const app = new Hono<BackendEnv>();
 	const storage = new StorageService(createCompressor);
 	let searchDurationMs = 0;
@@ -59,7 +64,7 @@ export function createApp(runtime: Runtime, metricsStore?: MetricsStore, createC
 	app.route('/', createSystemRoutes(storage));
 	app.route('/', createConfigurationRoutes(storage));
 	app.route('/', createDataRoutes(storage, resetSearchTimings));
-	app.route('/', createCostRoutes(storage, getAverageSearchDurationMs));
+	app.route('/', createCostRoutes(storage, getAverageSearchDurationMs, costAssumptionsState));
 	app.route('/', metrics);
 
 	app.notFound((c) => problem(c, 404, 'Not Found', `No route for ${c.req.method} ${c.req.path}.`));

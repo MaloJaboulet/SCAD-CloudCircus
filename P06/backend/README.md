@@ -76,6 +76,17 @@ The [Jolie metrics service](../metrics/README.md) reads and aggregates events fr
 are 30 days of storage and five searches per day. `storageDurationDays` and
 `searchesPerDay` override these values for one report.
 
+`GET /cost/assumptions` returns the current rates and usage assumptions.
+`PUT /cost/assumptions` replaces them for subsequent reports. Docker stores the
+assumptions in the app instance and Spin stores them in its key-value store.
+
+`POST /cost/estimate` compares configurations using the current records. For a
+hypothetical byte count, it scales the measured storage and temporary memory.
+Without sample data, it assumes no compression savings and reserves one extra
+copy of the raw data for conventional decompression. Request-specific assumptions
+apply only to that estimate. Search timings are available for the active
+configuration at the current data size.
+
 The estimate prices stored data plus reserved temporary memory for the full storage
 period. It uses decimal GB and a 30-day month. Search elapsed time is treated as
 time on one vCPU and averaged over completed searches since the last dataset or
