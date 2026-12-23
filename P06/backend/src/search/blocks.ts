@@ -11,13 +11,14 @@ export interface BlockSearchResult {
 /** A fixed set of records in RAM. Each compression mode has its own implementation (see also FmIndex). */
 export interface RecordBlock {
 	readonly recordCount: number;
+	readonly rawBytes: number;
 	/** Bytes the block occupies in RAM. */
 	readonly storedBytes: number;
 	/** Extra bytes needed while the block is searched. 0 if it does not have to be decompressed. */
 	readonly temporaryBytes: number;
 	search(query: PatternQuery, limit: number): BlockSearchResult;
 	/** Restores the original records, to switch to another compression mode. */
-	toRecords(): string[];
+	toRecords(maxSymbols?: number): string[];
 }
 
 /** No compression: keeps the records as strings. */
@@ -29,6 +30,10 @@ export class PlainBlock implements RecordBlock {
 	constructor(private readonly records: string[]) {
 		this.recordCount = records.length;
 		this.storedBytes = utf8Length(records);
+	}
+
+	get rawBytes(): number {
+		return this.storedBytes;
 	}
 
 	search(query: PatternQuery, limit: number): BlockSearchResult {
@@ -43,6 +48,7 @@ export class PlainBlock implements RecordBlock {
 /** Conventional compression: every search decompresses the block and drops the decompressed copy afterwards. */
 export class CompressedBlock implements RecordBlock {
 	readonly recordCount: number;
+	readonly rawBytes: number;
 	readonly storedBytes: number;
 	readonly temporaryBytes: number;
 	private readonly data: Uint8Array;
@@ -54,6 +60,7 @@ export class CompressedBlock implements RecordBlock {
 		const raw = new TextEncoder().encode(JSON.stringify(records));
 		// Copied, because zlib may return a small view of a much larger buffer, which would stay in RAM.
 		this.data = new Uint8Array(compressor.compress(raw));
+		this.rawBytes = utf8Length(records);
 		this.recordCount = records.length;
 		this.storedBytes = this.data.byteLength;
 		this.temporaryBytes = raw.byteLength;

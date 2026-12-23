@@ -316,6 +316,8 @@ paths:
       description: >
         Estimates what each listed configuration would cost for the currently
         stored data (or a hypothetical raw size), without changing any data.
+        Uses matching Firestore search measurements, extrapolating when sizes differ.
+        Otherwise benchmarks the current records, sampling at most 20,000,000 raw bytes.
       requestBody:
         required: true
         content:
@@ -744,6 +746,13 @@ components:
       type: object
       required: [configuration, storedBytes, reservedTemporaryBytes, peakMemoryBytes, memoryCost, computeCost, totalCost]
       properties:
+        estimationSource:
+          type: string
+          enum: [measured, extrapolated, benchmark, sample-benchmark, unavailable]
+          description: >
+            Source for what-if estimates. Historical matches use runtime and configuration,
+            not dataset identity. Benchmarks may be cached and scaled to a hypothetical size.
+            Unavailable items use uncompressed storage and zero compute as placeholders.
         configuration:
           $ref: '#/components/schemas/CompressionConfig'
         storedBytes:
@@ -780,7 +789,7 @@ components:
         cheapestIndex:
           type: integer
           minimum: 0
-          description: Index into items of the cheapest configuration
+          description: Index of the cheapest available item, omitted if no estimate is available.
     DurationStats:
       type: object
       required: [avg, p50, p95, max]

@@ -30,6 +30,7 @@ th { background: var(--fg); color: var(--bg); font-weight: normal; text-transfor
 pre { border: 1px solid var(--fg); padding: 8px; overflow: auto; }
 .note { margin: 4px 0; }
 .err { margin: 8px 0; padding: 4px 8px; background: var(--fg); color: var(--bg); }
+.estimate-help { padding: 2px 4px; border: 0; text-decoration: underline; font-size: 12px; font-weight: normal; }
 .metrics-results { display: grid; gap: 12px; margin: 16px 0; }
 .metrics-result-card { border: 1px solid var(--fg); }
 .metrics-result-heading { padding: 8px 12px; background: var(--fg); color: var(--bg); }
