@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { api, bytes, configurationLabel } from '../api.js';
+import { api, bytes, configurationLabel, formatRatio } from '../api.js';
 import { Out, Section, Table, useRun } from '../ui.jsx';
 
 export function Status() {
@@ -37,9 +37,8 @@ export function Status() {
                 ['records', statusData.recordCount],
                 ['raw size', bytes(statusData.rawSizeBytes)],
                 ['stored size', bytes(statusData.storedSizeBytes)],
-                ['compression ratio', statusData.compressionRatio],
+                ['compression ratio', formatRatio(statusData.compressionRatio)],
                 ['reserved temp RAM', bytes(statusData.reservedTemporaryBytes)],
-                ['updated', statusData.updatedAt],
               ]}
             />
           )}

@@ -555,9 +555,6 @@ components:
           type: integer
           format: int64
           description: Extra RAM that must be reserved for decompression-based operations
-        updatedAt:
-          type: string
-          format: date-time
     IngestRequest:
       type: object
       required: [records]
