@@ -1,6 +1,16 @@
+import { useEffect, useState } from 'react';
 import './ram-loader.css';
 
 export default function RamLoader({ label = 'Loading' }) {
+	const [visible, setVisible] = useState(false);
+
+	useEffect(() => {
+		const timer = setTimeout(() => setVisible(true), 500);
+		return () => clearTimeout(timer);
+	}, []);
+
+	if (!visible) return null;
+
 	return (
 		<div className="ram" role="status" aria-label={label}>
 			<svg className="ram-stick" width="32" height="14" viewBox="0 0 16 7" shapeRendering="crispEdges" aria-hidden="true">
