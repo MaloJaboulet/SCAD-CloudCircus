@@ -36,7 +36,7 @@ is stored in its own Firestore document.
 
 For Spin, use `SPIN_VARIABLE_FIRESTORE_PROJECT_ID` and `SPIN_VARIABLE_FIRESTORE_DATABASE_ID`
 to override the defaults. On Cloud Run, Spin obtains an access token from the metadata service;
-its service account needs the Firestore Database User role (`roles/datastore.user`) to write metrics.
+its service account needs the Firestore Database User role (`roles/datastore.user`) to read and write metrics.
 The Node runtime service account needs the same role. For a local Docker run, set
 `SPIN_VARIABLE_FIRESTORE_ACCESS_TOKEN` to a short-lived Google application default access token
 (for example, from `gcloud auth application-default print-access-token`). Refresh the token and
@@ -80,16 +80,33 @@ are 30 days of storage and five searches per day. `storageDurationDays` and
 `PUT /cost/assumptions` replaces them for subsequent reports. Docker stores the
 assumptions in the app instance and Spin stores them in its key-value store.
 
-`POST /cost/estimate` compares configurations using the current records. For a
-hypothetical byte count, it scales the measured storage and temporary memory.
-Without sample data, it assumes no compression savings and reserves one extra
-copy of the raw data for conventional decompression. Request-specific assumptions
-apply only to that estimate. Search timings are available for the active
-configuration at the current data size.
+`POST /cost/estimate` compares configurations at the current or hypothetical
+raw byte count. Request-specific assumptions apply only to that estimate.
+Each item's `estimationSource` identifies how it was priced.
+
+- `measured` uses up to 32 Firestore search events matching the runtime, mode,
+  algorithm and level or technique, and raw byte count. The backend queries
+  Firestore directly. Equal sizes do not imply identical data or queries.
+- `extrapolated` uses the closest size in up to 32 matching search events
+  returned without the byte filter. At the selected size the backend averages
+  stored bytes and duration and takes the largest temporary memory measurement.
+- `benchmark` and `sample-benchmark` apply if history is missing or the lookup
+  fails or exceeds two seconds. The backend searches for `the` and `error`
+  (case-sensitive, up to 100 matches each) on all current records up to
+  20,000,000 raw bytes, or a sample up to that size for larger datasets.
+  A selected conventional block must still be decompressed in full.
+  Benchmark results stay in memory per configuration until ingestion, deletion,
+  reconfiguration or process restart. Synthetic searches never enter Firestore.
+- `unavailable` indicates insufficient data or a zero target. Storage assumes
+  no compression savings and one extra raw copy for conventional decompression.
+  Compute cost is a zero placeholder. These rows cannot win `cheapestIndex`.
+
+Storage, temporary memory and scan durations scale linearly to the target
+size. FM-index search duration retains the observed value.
 
 The estimate prices stored data plus reserved temporary memory for the full storage
 period. It uses decimal GB and a 30-day month. Search elapsed time is treated as
-time on one vCPU and averaged over completed searches since the last dataset or
-configuration change. Until a search is measured, the report omits the average and
+time on one vCPU. `GET /cost` averages searches since the last dataset or
+configuration change. Until a search is measured, that report omits the average and
 reports zero compute cost. The estimate covers dataset RAM and search time at
 list rates before free-tier credits and discounts.

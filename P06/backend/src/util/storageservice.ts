@@ -1,6 +1,7 @@
 import type { CompressorFactory } from '../core/compression';
-import { CompressedBlock, PlainBlock, utf8Length, type RecordBlock } from '../search/blocks';
+import { CompressedBlock, PlainBlock, type RecordBlock } from '../search/blocks';
 import { FmIndex } from '../search/fm-index';
+import { benchmarkRecords, MAX_BENCHMARK_BYTES } from './benchmark-records';
 import type {
 	CompressionConfig,
 	CompressionMode,
@@ -14,7 +15,16 @@ import type {
 	StorageStatus,
 } from '../types';
 
-type StorageMeasurement = Pick<StorageStatus, 'storedSizeBytes' | 'reservedTemporaryBytes'> & { active: boolean };
+type Benchmark = Pick<StorageStatus, 'rawSizeBytes' | 'storedSizeBytes' | 'reservedTemporaryBytes'> & {
+	avgSearchDurationMs: number;
+	sampled: boolean;
+};
+
+export function configurationKey({ mode, conventional, searchable }: CompressionConfig): string {
+	if (mode === 'conventional') return `${mode}:${conventional?.algorithm}:${conventional?.level}`;
+	if (mode === 'searchable') return `${mode}:${searchable?.technique}`;
+	return mode;
+}
 
 const SEARCH_STRATEGIES: Record<CompressionMode, string> = {
 	none: 'scan-uncompressed',
@@ -34,6 +44,7 @@ export class StorageService {
 	private blocks: RecordBlock[] = [];
 	private rawBytes = 0;
 	private configuration: CompressionConfig = { mode: 'none' };
+	private benchmarks = new Map<string, Benchmark>();
 
 	constructor(private readonly createCompressor?: CompressorFactory) {}
 
@@ -55,22 +66,48 @@ export class StorageService {
 		};
 	}
 
-	/** Measures alternative encodings of the current records without changing the stored blocks. */
-	measureStorage(configurations: CompressionConfig[]): StorageMeasurement[] {
-		const current = this.getStatus();
+	/** Share decoded records lazily within one estimate. Cache only the measurements across requests. */
+	createBenchmarker() {
 		let records: string[] | undefined;
-		return configurations.map((configuration) => {
-			const active = configuration.mode === current.configuration.mode
-				&& configuration.conventional?.algorithm === current.configuration.conventional?.algorithm
-				&& configuration.conventional?.level === current.configuration.conventional?.level
-				&& configuration.searchable?.technique === current.configuration.searchable?.technique;
-			if (active) return { active, storedSizeBytes: current.storedSizeBytes, reservedTemporaryBytes: current.reservedTemporaryBytes };
-			if (configuration.mode === 'none') return { active, storedSizeBytes: this.rawBytes, reservedTemporaryBytes: 0 };
-			if (this.blocks.length === 0) return { active, storedSizeBytes: 0, reservedTemporaryBytes: 0 };
-			records ??= this.blocks.flatMap((block) => block.toRecords());
-			const block = this.createBlock(records, configuration);
-			return { active, storedSizeBytes: block.storedBytes, reservedTemporaryBytes: block.temporaryBytes };
-		});
+		let cache = this.benchmarks;
+		return (configuration: CompressionConfig) => {
+			if (cache !== this.benchmarks) {
+				cache = this.benchmarks;
+				records = undefined;
+			}
+			return this.benchmark(configuration, () => records ??= benchmarkRecords(this.blocks, this.rawBytes));
+		};
+	}
+
+	/** Synthetic searches never enter the metrics stream. */
+	private benchmark(configuration: CompressionConfig, getRecords: () => string[]): Benchmark {
+		const key = configurationKey(configuration);
+		const cached = this.benchmarks.get(key);
+		if (cached) return cached;
+		if (!this.rawBytes) {
+			return { rawSizeBytes: 0, storedSizeBytes: 0, reservedTemporaryBytes: 0, avgSearchDurationMs: 0, sampled: false };
+		}
+		const sampled = this.rawBytes > MAX_BENCHMARK_BYTES;
+		const active = !sampled && key === configurationKey(this.configuration);
+		const block = active ? undefined : this.createBlock(getRecords(), configuration);
+		// Use identical case-sensitive substring queries with the API's default result limit.
+		const patterns = ['the', 'error'];
+		const start = performance.now();
+		for (const pattern of patterns) {
+			const query = { pattern, caseSensitive: true };
+			if (block) block.search(query, 100);
+			else this.searchBlocks(query, 100);
+		}
+		const avgSearchDurationMs = (performance.now() - start) / patterns.length;
+		const result = {
+			rawSizeBytes: block?.rawBytes ?? this.rawBytes,
+			storedSizeBytes: block?.storedBytes ?? this.storedBytes(),
+			reservedTemporaryBytes: block?.temporaryBytes ?? this.temporaryBytes(),
+			avgSearchDurationMs,
+			sampled,
+		};
+		this.benchmarks.set(key, result);
+		return result;
 	}
 
 	/** Changes the configuration and converts all stored records into one new block. */
@@ -80,6 +117,7 @@ export class StorageService {
 		const records = this.blocks.flatMap((block) => block.toRecords());
 		this.blocks = records.length > 0 ? [this.createBlock(records, configuration)] : [];
 		this.configuration = configuration;
+		this.benchmarks = new Map();
 
 		return {
 			status: this.getStatus(),
@@ -94,10 +132,12 @@ export class StorageService {
 
 	ingest(records: string[]): IngestResult {
 		const start = performance.now();
-		this.blocks.push(this.createBlock(records, this.configuration));
+		const block = this.createBlock(records, this.configuration);
+		this.blocks.push(block);
+		this.benchmarks = new Map();
 		const durationMs = performance.now() - start;
 
-		this.rawBytes += utf8Length(records);
+		this.rawBytes += block.rawBytes;
 		return {
 			ingestedRecords: records.length,
 			rawBytes: this.rawBytes,
@@ -131,6 +171,7 @@ export class StorageService {
 	}
 
 	clear(): void {
+		this.benchmarks = new Map();
 		this.blocks = [];
 		this.rawBytes = 0;
 	}

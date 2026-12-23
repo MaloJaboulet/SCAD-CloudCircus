@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createApp } from '../src/app';
 import { createNodeCompressor } from '../src/node-compression';
+import type { MetricEvent } from '../src/types';
 
 const customAssumptions = {
 	currency: 'EUR',
@@ -12,7 +13,7 @@ const customAssumptions = {
 	cpuPricePerVcpuHour: 0.1,
 };
 
-const gzip = { mode: 'conventional', conventional: { algorithm: 'gzip', level: 6 } };
+const gzip = { mode: 'conventional', conventional: { algorithm: 'gzip', level: 6 } } as const;
 
 test('GET /cost prices the current RAM and applies overrides to one report', async () => {
 	const app = createApp('docker');
@@ -136,6 +137,7 @@ test('POST /cost/estimate measures alternatives and preserves the live records a
 	const report = await response.json();
 	assert.deepEqual(report.assumptions, customAssumptions);
 	assert.deepEqual(report.items.map((item: { configuration: unknown }) => item.configuration), configurations);
+	assert.ok(report.items.every((item: { estimationSource: string }) => item.estimationSource === 'benchmark'));
 	assert.equal(report.items[1].storedBytes, before.rawSizeBytes);
 	assert.ok(report.items[0].storedBytes < before.rawSizeBytes);
 	assert.ok(report.items[0].reservedTemporaryBytes >= before.rawSizeBytes);
@@ -170,5 +172,85 @@ test('POST /cost/estimate validates requests and estimates hypothetical data wit
 	assert.equal(items[0].storedBytes, 1e12);
 	assert.equal(items[0].reservedTemporaryBytes, 1e12);
 	assert.equal(items[1].peakMemoryBytes, 1e12);
+	assert.equal(cheapestIndex, undefined);
+	assert.equal(items[0].estimationSource, 'unavailable');
+});
+
+function searchEvent(rawBytes: number, durationMs: number): MetricEvent {
+	return {
+		configuration: gzip, flavour: 'container', operation: 'search', timestamp: new Date().toISOString(),
+		rawBytes, storedBytes: rawBytes / 2,
+		execution: { durationMs, peakTemporaryMemoryBytes: rawBytes + 10, decompressionRequired: true, strategy: 'decompress-then-scan' },
+	};
+}
+
+test('history takes priority over benchmarks, averages the closest size and preserves duplicate rows', async () => {
+	let calls = 0;
+	const app = createApp('docker', {
+		async write() {},
+		async lookup(config, flavour, target) {
+			calls++;
+			assert.deepEqual(config, gzip);
+			assert.equal(flavour, 'container');
+			assert.ok(target === 100 || target === 200);
+			return [searchEvent(500, 80), searchEvent(100, 2), searchEvent(100, 4)];
+		},
+	}, () => { throw new Error('Unexpected compression'); });
+	await app.request('/records', { method: 'POST', body: JSON.stringify({ records: ['x'.repeat(100)] }) });
+	for (const scale of [1, 2]) {
+		const response = await app.request('/cost/estimate', {
+			method: 'POST', body: JSON.stringify({ configurations: [gzip, gzip], rawSizeBytes: scale * 100 }),
+		});
+		const { items } = await response.json();
+		assert.deepEqual(items[0], items[1]);
+		assert.equal(items[0].estimationSource, scale === 1 ? 'measured' : 'extrapolated');
+		assert.equal(items[0].avgSearchDurationMs, scale * 3);
+		assert.equal(items[0].storedBytes, scale * 50);
+		assert.equal(items[0].reservedTemporaryBytes, scale * 110);
+		assert.ok(items[0].computeCost > 0);
+	}
+	assert.equal(calls, 2);
+});
+
+test('history works without local data and FM-index search time is not scaled linearly', async () => {
+	const app = createApp('wasm', {
+		async write() {},
+		async lookup(configuration, flavour) {
+			assert.equal(flavour, 'wasm');
+			return configuration.mode === 'none' ? [] : [{ ...searchEvent(100, 10), configuration, flavour, storedBytes: 120 }];
+		},
+	});
+	const configurations = [{ mode: 'none' }, { mode: 'searchable', searchable: { technique: 'fm-index' } }];
+	const response = await app.request('/cost/estimate', { method: 'POST', body: JSON.stringify({ configurations, rawSizeBytes: 500 }) });
+	const { items, cheapestIndex } = await response.json();
+	assert.equal(items[0].estimationSource, 'unavailable');
+	assert.equal(items[1].estimationSource, 'extrapolated');
+	assert.equal(items[1].storedBytes, 600);
+	assert.equal(items[1].avgSearchDurationMs, 10);
 	assert.equal(cheapestIndex, 1);
+});
+
+test('lookup failures use cached local benchmarks, later historical matches supersede them', async () => {
+	let compressions = 0;
+	let available = false;
+	const app = createApp('docker', {
+		async write() {},
+		async lookup() {
+			if (!available) throw new Error('Offline');
+			return [searchEvent(100, 10)];
+		},
+	}, options => {
+		compressions++;
+		return createNodeCompressor(options);
+	});
+	await app.request('/records', { method: 'POST', body: JSON.stringify({ records: ['the error'] }) });
+	const estimate = async (rawSizeBytes: number) => {
+		const response = await app.request('/cost/estimate', { method: 'POST', body: JSON.stringify({ configurations: [gzip], rawSizeBytes }) });
+		return (await response.json()).items[0];
+	};
+	assert.equal((await estimate(50)).estimationSource, 'benchmark');
+	assert.equal((await estimate(100)).estimationSource, 'benchmark');
+	available = true;
+	assert.equal((await estimate(100)).estimationSource, 'measured');
+	assert.equal(compressions, 1);
 });

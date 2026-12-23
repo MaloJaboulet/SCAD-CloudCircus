@@ -1,5 +1,8 @@
 import { Hono, type Context } from 'hono';
 import { problem } from '../problem';
+import type { MetricsStore } from '../core/metrics';
+import type { Flavour } from '../types';
+import { estimateStorage } from '../util/estimation';
 import type { CostAssumptions, CostEstimateRequest, CostItem, CostReport, StorageStatus } from '../types';
 import type { StorageService } from '../util/storageservice';
 import { isCompressionConfig, isSupportedConfiguration } from './configuration';
@@ -34,6 +37,8 @@ export function createCostRoutes(
 	storage: StorageService,
 	getAverageSearchDurationMs: () => number | undefined,
 	state: CostAssumptionsState = new Map<string, string>(),
+	metrics?: MetricsStore,
+	flavour: Flavour = 'container',
 ) {
 	const cost = new Hono();
 	const getAssumptions = (): CostAssumptions => {
@@ -79,22 +84,11 @@ export function createCostRoutes(
 		}
 
 		const assumptions = body.assumptions ?? getAssumptions();
-		const currentRawBytes = storage.getStatus().rawSizeBytes;
-		const rawSizeBytes = body.rawSizeBytes ?? currentRawBytes;
-		const hypothetical = body.rawSizeBytes !== undefined;
-		const hasSample = !hypothetical || (rawSizeBytes > 0 && currentRawBytes > 0);
-		const measurements = hasSample ? storage.measureStorage(configurations) : undefined;
-		const scale = hypothetical && hasSample ? rawSizeBytes / currentRawBytes : 1;
-		const avgSearchDurationMs = getAverageSearchDurationMs();
-		const items = configurations.map((configuration, index) => {
-			const measurement = measurements?.[index];
-			const storedSizeBytes = configuration.mode !== 'none' && measurement ? Math.ceil(measurement.storedSizeBytes * scale) : rawSizeBytes;
-			const reservedTemporaryBytes = measurement
-				? Math.ceil(measurement.reservedTemporaryBytes * scale)
-				: configuration.mode === 'conventional' ? rawSizeBytes : 0;
-			const searchDuration = measurement?.active && rawSizeBytes === currentRawBytes ? avgSearchDurationMs : undefined;
-			return costItem(assumptions, { configuration, rawSizeBytes, storedSizeBytes, reservedTemporaryBytes }, searchDuration);
-		});
+		const measurements = await estimateStorage(storage, metrics, flavour, configurations, body.rawSizeBytes);
+		const items = measurements.map(measurement => ({
+			...costItem(assumptions, measurement, measurement.avgSearchDurationMs),
+			estimationSource: measurement.estimationSource,
+		}));
 		return sendReport(c, assumptions, items);
 	});
 
@@ -128,7 +122,11 @@ function sendReport(c: Context, assumptions: CostAssumptions, items: CostItem[])
 	if (items.some(({ totalCost, peakMemoryBytes }) => !Number.isFinite(totalCost) || !Number.isSafeInteger(peakMemoryBytes))) {
 		return problem(c, 400, 'Bad Request', 'The requested usage exceeds the supported cost range.');
 	}
-	const cheapestIndex = items.reduce((cheapest, item, index) => item.totalCost < items[cheapest].totalCost ? index : cheapest, 0);
+	let cheapestIndex: number | undefined;
+	for (const [index, item] of items.entries()) {
+		if (item.estimationSource === 'unavailable') continue;
+		if (cheapestIndex === undefined || item.totalCost < items[cheapestIndex].totalCost) cheapestIndex = index;
+	}
 	return c.json<CostReport>({ currency: assumptions.currency, assumptions, items, cheapestIndex });
 }
 

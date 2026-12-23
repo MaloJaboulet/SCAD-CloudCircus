@@ -1,7 +1,8 @@
-import type { MetricEvent } from '../types';
+import type { CompressionConfig, Flavour, MetricEvent } from '../types';
 
-/** Persists a single measurement. Resolves after the backing store accepts it. */
 export interface MetricsStore {
 	write(event: MetricEvent): Promise<void>;
+	/** Matching search measurements, preferring the requested raw size. */
+	lookup?(configuration: CompressionConfig, flavour: Flavour, rawBytes: number): Promise<MetricEvent[]>;
 }
 

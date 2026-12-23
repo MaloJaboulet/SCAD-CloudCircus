@@ -100,10 +100,14 @@ export class FmIndex implements RecordBlock {
 		return matches.sort((a, b) => a.recordId - b.recordId || a.offset - b.offset);
 	}
 
-	/** Restores the original records. Slow, and never used for searching: only for switching to another compression mode. */
-	toRecords(): string[] {
+	get rawBytes(): number {
+		return this.length - this.recordCount - 1;
+	}
+
+	/** A benchmark can stop the reverse walk early, keeping just a suffix of this block. */
+	toRecords(maxSymbols = this.length - 1): string[] {
 		// Row 0 is the suffix that contains only END. From there, walk through the text from back to front.
-		const text = new Uint8Array(this.length - 1);
+		const text = new Uint8Array(Math.min(maxSymbols, this.length - 1));
 		for (let i = text.length - 1, row = 0; i >= 0; i--) {
 			const { symbol, rank } = this.bwt.access(row);
 			text[i] = symbol;
@@ -111,7 +115,10 @@ export class FmIndex implements RecordBlock {
 		}
 		const decoder = new TextDecoder('utf-8', { ignoreBOM: true });
 		const records: string[] = [];
-		for (let start = 0; start < text.length; ) {
+		// A truncated suffix may begin in the middle of a UTF-8 character.
+		let start = 0;
+		while (start < text.length && ((text[start] - BYTE_SHIFT) & 0xc0) === 0x80) start++;
+		while (start < text.length) {
 			const end = text.indexOf(SEPARATOR, start);
 			records.push(decoder.decode(text.subarray(start, end).map((symbol) => symbol - BYTE_SHIFT)));
 			start = end + 1;

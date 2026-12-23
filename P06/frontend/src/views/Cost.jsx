@@ -4,17 +4,22 @@ import { Field, Out, Section, Table, useRun } from '../ui.jsx';
 
 const formatCost = (amount, currency) => {
   if (amount == null) return '–';
-  const isChf = currency === 'CHF';
-  const roundedAmount = isChf ? Math.round(Number(amount) * 20) / 20 : Number(amount);
-  const fractionDigits = isChf ? 2 : 12;
-  return `${currency} ${roundedAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: fractionDigits })}`;
+  return `${currency} ${Number(amount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 };
 
 const formatDuration = (durationMs) => (
   durationMs == null ? '–' : (Math.trunc(Number(durationMs) * 1_000) / 1_000).toFixed(3)
 );
 
-const renderCostTable = (costReport) => (
+const sourceLabels = {
+  measured: 'Measured',
+  extrapolated: 'Extrapolated',
+  benchmark: 'Full benchmark',
+  'sample-benchmark': 'Sample benchmark',
+  unavailable: 'Unavailable',
+};
+
+const renderCostTable = (costReport, showSource = false) => (
   <>
     <p>
       Estimated total: {costReport.cheapestIndex != null
@@ -24,19 +29,23 @@ const renderCostTable = (costReport) => (
       {configurationLabel(costReport.items[costReport.cheapestIndex]?.configuration) || '–'}
     </p>
     <Table
-      head={['configuration', 'stored', 'temp reserved', 'peak', 'ratio', 'avg search ms', 'memory', 'compute', 'total']}
+      head={['configuration', ...(showSource ? ['source'] : []), 'stored', 'temp reserved', 'peak', 'ratio', 'avg search ms', 'memory', 'compute', 'total']}
       rows={costReport.items.map((costItem) => [
         configurationLabel(costItem.configuration),
+        ...(showSource ? [sourceLabels[costItem.estimationSource] ?? '–'] : []),
         bytes(costItem.storedBytes),
         bytes(costItem.reservedTemporaryBytes),
         bytes(costItem.peakMemoryBytes),
-        costItem.compressionRatio,
+        costItem.compressionRatio?.toFixed(2) ?? '–',
         formatDuration(costItem.avgSearchDurationMs),
         formatCost(costItem.memoryCost, costReport.currency),
-        formatCost(costItem.computeCost, costReport.currency),
-        formatCost(costItem.totalCost, costReport.currency),
+        costItem.estimationSource === 'unavailable' ? '–' : formatCost(costItem.computeCost, costReport.currency),
+        costItem.estimationSource === 'unavailable' ? '–' : formatCost(costItem.totalCost, costReport.currency),
       ])}
     />
+    {costReport.items.some((item) => item.estimationSource === 'unavailable') && (
+      <p className="note">Unavailable rows use uncompressed size as a placeholder. They lack search measurements and are excluded from the comparison.</p>
+    )}
   </>
 );
 
@@ -49,14 +58,16 @@ export function Cost() {
   const [assumptionsForm, setAssumptionsForm] = useState(null);
   const [assumptionsSaveState, runSaveAssumptions] = useRun();
   const [estimateState, runEstimate] = useRun();
+  const [showHelp, setShowHelp] = useState(false);
   const [algorithmSelection, setAlgorithmSelection] = useState('none');
   const [estimateLevel, setEstimateLevel] = useState(null);
   const [estimateConfigurations, setEstimateConfigurations] = useState([]);
 
   useEffect(() => {
-    runAssumptions(async () => {
-      setAssumptionsForm(await api.getAssumptions());
-    });
+        runAlgorithms(api.algorithms);
+        api.getAssumptions()
+            .then(setAssumptionsForm)
+            .catch((error) => runAssumptions(() => Promise.reject(error)));
   }, []);
 
   const algorithms = Array.isArray(algorithmsState.data) ? algorithmsState.data : [];
@@ -91,11 +102,23 @@ export function Cost() {
         : [...current, configuration]
     ));
   };
-  const runCostEstimate = () => runEstimate(() => api.estimate({ configurations: estimateConfigurations }));
+  const runCostEstimate = () => runEstimate(async () => {
+    const request = { configurations: estimateConfigurations };
+    if (storageDurationDays !== '' || searchesPerDay !== '') {
+      const saved = await api.getAssumptions();
+      request.assumptions = {
+        ...saved,
+        storageDurationDays: storageDurationDays === '' ? saved.storageDurationDays : Number(storageDurationDays),
+        searchesPerDay: searchesPerDay === '' ? saved.searchesPerDay : Number(searchesPerDay),
+      };
+    }
+    return api.estimate(request);
+  });
 
   return (
     <>
       <Section title="Cost report (current configuration)">
+        <p className="note">These overrides apply to both Report and Compare costs. Leave a field blank to use its saved value.</p>
         <Field label="Storage duration days (override)">
           <input
             type="number"
@@ -116,7 +139,29 @@ export function Cost() {
         <button onClick={() => runCostReport(() => api.cost({ storageDurationDays, searchesPerDay }))}>Report</button>
         <Out s={costReportState} render={renderCostTable} />
       </Section>
-      <Section title="What-if estimate">
+      <Section title={(
+        <>
+          What-if estimate{' '}
+          <button
+            className="estimate-help"
+            aria-expanded={showHelp}
+            aria-controls="estimate-explanation"
+            onClick={() => setShowHelp(!showHelp)}
+          >
+            How does this work?
+          </button>
+        </>
+      )}>
+        <div id="estimate-explanation" hidden={!showHelp}>
+          <p>For each configuration, the estimator looks for past searches with the same runtime and compression settings.</p>
+          <ul>
+            <li><strong>Measured</strong> uses searches at the requested data size. Even at the same size, records and search patterns can differ.</li>
+            <li><strong>Extrapolated</strong> uses searches at a different size and adjusts the estimate to the requested size.</li>
+            <li><strong>Full benchmark</strong> tests all current records when no matching searches are available and the data fits within 20 MB.</li>
+            <li><strong>Sample benchmark</strong> tests up to 20 MB of larger datasets and scales the results to the requested size.</li>
+          </ul>
+          <p>For hypothetical sizes, the estimator scales benchmark results to the requested size. The server caches benchmarks until records change or storage is reconfigured.</p>
+        </div>
         <Out s={algorithmsState} render={() => null} />
         <Field label="Algorithm to compare">
           <select
@@ -158,8 +203,8 @@ export function Cost() {
             ))}
           </ul>
         ) : <p className="note">Add one or more algorithms to compare their estimated costs.</p>}
-        <button disabled={estimateConfigurations.length === 0} onClick={runCostEstimate}>Compare costs</button>
-        <Out s={estimateState} render={renderCostTable} />
+        <button disabled={estimateState.loading || estimateConfigurations.length === 0} onClick={runCostEstimate}>Compare costs</button>
+        <Out s={estimateState} render={(report) => renderCostTable(report, true)} />
       </Section>
       <Section title="Assumptions">
         <Out s={assumptionsState} />

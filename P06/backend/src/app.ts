@@ -64,7 +64,7 @@ export function createApp(
 	app.route('/', createSystemRoutes(storage));
 	app.route('/', createConfigurationRoutes(storage));
 	app.route('/', createDataRoutes(storage, resetSearchTimings));
-	app.route('/', createCostRoutes(storage, getAverageSearchDurationMs, costAssumptionsState));
+	app.route('/', createCostRoutes(storage, getAverageSearchDurationMs, costAssumptionsState, metricsStore, runtime === 'wasm' ? 'wasm' : 'container'));
 	app.route('/', metrics);
 
 	app.notFound((c) => problem(c, 404, 'Not Found', `No route for ${c.req.method} ${c.req.path}.`));
