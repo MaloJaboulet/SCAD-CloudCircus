@@ -24,7 +24,7 @@ export function Records() {
           render={(ingestResult) => (
             <>
               <p>
-                {ingestResult.ingestedRecords} records · raw {bytes(ingestResult.rawBytes)} · stored {bytes(ingestResult.storedBytes)}
+                {ingestResult.ingestedRecords} records | raw {bytes(ingestResult.rawBytes)} | stored {bytes(ingestResult.storedBytes)}
               </p>
               <Exec e={ingestResult.execution} />
             </>
@@ -45,7 +45,7 @@ export function Records() {
           render={(ingestResult) => (
             <>
               <p>
-                {ingestResult.ingestedRecords} records · raw {bytes(ingestResult.rawBytes)} · stored {bytes(ingestResult.storedBytes)}
+                {ingestResult.ingestedRecords} records | raw {bytes(ingestResult.rawBytes)} | stored {bytes(ingestResult.storedBytes)}
               </p>
               <Exec e={ingestResult.execution} />
             </>

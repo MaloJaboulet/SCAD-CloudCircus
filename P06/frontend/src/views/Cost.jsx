@@ -20,7 +20,7 @@ const renderCostTable = (costReport) => (
       Estimated total: {costReport.cheapestIndex != null
         ? formatCost(costReport.items[costReport.cheapestIndex]?.totalCost, costReport.currency)
         : '–'}
-      {' · cheapest: '}
+      {' | cheapest: '}
       {configurationLabel(costReport.items[costReport.cheapestIndex]?.configuration) || '–'}
     </p>
     <Table
