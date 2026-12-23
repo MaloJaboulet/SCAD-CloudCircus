@@ -1,6 +1,7 @@
 import type { Match, PatternQuery } from '../types';
 import { BitVector } from './bit-vector';
 import type { BlockSearchResult, RecordBlock } from './blocks';
+import { snippetEnd, SNIPPET_CONTEXT, toMatch } from './snippet';
 import { buildSuffixArray } from './suffix-array';
 import { WaveletTree } from './wavelet-tree';
 
@@ -94,7 +95,7 @@ export class FmIndex implements RecordBlock {
 	find(pattern: string, limit: number, caseSensitive = true): Match[] {
 		const matches: Match[] = [];
 		for (const [from, to] of this.findRows(pattern, caseSensitive)) {
-			for (let row = from; row < to && matches.length < limit; row++) matches.push(this.toMatch(row));
+			for (let row = from; row < to && matches.length < limit; row++) matches.push(this.createMatch(row, pattern.length));
 		}
 		return matches.sort((a, b) => a.recordId - b.recordId || a.offset - b.offset);
 	}
@@ -139,7 +140,59 @@ export class FmIndex implements RecordBlock {
 		return [from, to];
 	}
 
-	private toMatch(row: number): Match {
+	private createMatch(row: number, matchLength: number): Match {
+		const { recordId, offset } = this.locate(row);
+		const before = this.readBefore(row, SNIPPET_CONTEXT);
+		const after = this.readFrom(row, snippetEnd(0, matchLength));
+		const text = new TextDecoder('utf-8', { ignoreBOM: true }).decode(Uint8Array.from([...before.bytes, ...after.bytes]));
+		return toMatch({ recordId, offset, matchLength, text, textOffset: offset - before.chars, cutOff: after.cutOff });
+	}
+
+	/** Reads up to `maxChars` characters of the record that come directly before the suffix in this row. */
+	private readBefore(row: number, maxChars: number): { bytes: number[]; chars: number } {
+		const bytes: number[] = [];
+		let chars = 0;
+		let completeBytes = 0;
+		while (chars < maxChars) {
+			const { symbol, rank } = this.bwt.access(row);
+			const length = charLength(symbol);
+			if (symbol < BYTE_SHIFT || chars + length > maxChars) break;
+			bytes.push(symbol - BYTE_SHIFT);
+			chars += length;
+			// Going backwards, a UTF-8 character is complete once its first byte is read.
+			if (length > 0) completeBytes = bytes.length;
+			row = this.smaller[symbol] + rank;
+		}
+		return { bytes: bytes.slice(0, completeBytes).reverse(), chars };
+	}
+
+	/** Reads up to `maxChars` characters of the record, starting with the suffix in this row. */
+	private readFrom(row: number, maxChars: number): { bytes: number[]; cutOff: boolean } {
+		const bytes: number[] = [];
+		for (let chars = 0; ; ) {
+			const symbol = this.firstSymbol(row);
+			if (symbol < BYTE_SHIFT) return { bytes, cutOff: false };
+			chars += charLength(symbol);
+			if (chars > maxChars) return { bytes, cutOff: true };
+			bytes.push(symbol - BYTE_SHIFT);
+			// Row of the suffix that starts one position later.
+			row = this.bwt.select(symbol, row - this.smaller[symbol]);
+		}
+	}
+
+	/** First symbol of the suffix in this row: the last symbol s with smaller[s] <= row. */
+	private firstSymbol(row: number): number {
+		let low = 0;
+		let high = ALPHABET_SIZE - 1;
+		while (low < high) {
+			const middle = (low + high + 1) >>> 1;
+			if (this.smaller[middle] <= row) low = middle;
+			else high = middle - 1;
+		}
+		return low;
+	}
+
+	private locate(row: number): { recordId: number; offset: number } {
 		// Walk backwards through the text until a row with a stored position is reached.
 		let steps = 0;
 		let sampled = this.sampledRows.access(row);

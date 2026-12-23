@@ -107,6 +107,14 @@ export function isCompressionConfig(body: unknown): body is CompressionConfigCan
 		case 'searchable': {
 			return !('conventional' in configuration) && isSearchableOptions(configuration.searchable);
 		}
+		case 'searchable': {
+			if ('conventional' in configuration || typeof configuration.searchable !== 'object' || configuration.searchable === null) {
+				return false;
+			}
+
+			const searchable = configuration.searchable as Record<string, unknown>;
+			return searchable.technique === 'fm-index';
+		}
 		default:
 			return ('searchable' in configuration && !('conventional' in configuration) && isSearchableOptions(configuration.searchable))
 				|| ('conventional' in configuration && !('searchable' in configuration) && isConventionalOptions(configuration.conventional));

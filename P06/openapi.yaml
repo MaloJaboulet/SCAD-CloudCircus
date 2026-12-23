@@ -501,7 +501,7 @@ components:
       properties:
         technique:
           type: string
-          enum: [fm-index, compressed-suffix-array, other]
+          enum: [fm-index]
     CompressionConfig:
       type: object
       required: [mode]
@@ -642,7 +642,18 @@ components:
           description: Character offset of the match within the record
         snippet:
           type: string
-          description: Optional text around the match
+          description: >
+            Text around the match. Starts or ends with `…` where the record was cut off.
+        snippetOffset:
+          type: integer
+          format: int64
+          description: >
+            Character offset within the record at which the snippet text starts,
+            not counting a leading `…`
+        matchLength:
+          type: integer
+          format: int64
+          description: Length of the match in characters. Very long matches are cut off in the snippet.
     SearchResult:
       type: object
       required: [pattern, patternType, matchCount, matches, truncated, execution]

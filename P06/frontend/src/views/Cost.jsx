@@ -54,10 +54,9 @@ export function Cost() {
   const [estimateConfigurations, setEstimateConfigurations] = useState([]);
 
   useEffect(() => {
-    runAlgorithms(api.algorithms);
-    api.getAssumptions()
-      .then(setAssumptionsForm)
-      .catch((error) => runAssumptions(() => Promise.reject(error)));
+    runAssumptions(async () => {
+      setAssumptionsForm(await api.getAssumptions());
+    });
   }, []);
 
   const algorithms = Array.isArray(algorithmsState.data) ? algorithmsState.data : [];
