@@ -80,6 +80,10 @@ export function configurationLabel(configuration) {
 
 export { configurationLabel as cfgLabel };
 
+export function formatRatio(ratio) {
+  return ratio == null ? '' : Number(ratio).toFixed(2);
+}
+
 export function bytes(byteCount) {
   if (byteCount == null) return '';
   const unitLabels = ['B', 'KB', 'MB', 'GB', 'TB'];

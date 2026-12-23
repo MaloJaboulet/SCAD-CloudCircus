@@ -46,11 +46,13 @@ export class StorageService {
 	}
 
 	getStatus(): StorageStatus {
+		const storedSizeBytes = this.storedBytes();
 		return {
 			configuration: this.configuration,
 			recordCount: this.blocks.reduce((sum, block) => sum + block.recordCount, 0),
 			rawSizeBytes: this.rawBytes,
-			storedSizeBytes: this.storedBytes(),
+			storedSizeBytes,
+			compressionRatio: storedSizeBytes > 0 ? this.rawBytes / storedSizeBytes : undefined,
 			reservedTemporaryBytes: this.temporaryBytes(),
 		};
 	}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api, bytes, configurationLabel } from '../api.js';
+import { api, bytes, configurationLabel, formatRatio } from '../api.js';
 import { Exec, Field, Out, Section, Table, useRun } from '../ui.jsx';
 
 export function Configuration() {
@@ -177,7 +177,7 @@ export function Configuration() {
           render={(reconfigurationResult) => (
             <>
               <p>
-                {configurationLabel(reconfigurationResult.status.configuration)} · stored {bytes(reconfigurationResult.status.storedSizeBytes)} · ratio {reconfigurationResult.status.compressionRatio}
+                {configurationLabel(reconfigurationResult.status.configuration)} · stored {bytes(reconfigurationResult.status.storedSizeBytes)} · ratio {formatRatio(reconfigurationResult.status.compressionRatio)}
               </p>
               <Exec e={reconfigurationResult.execution} />
             </>
