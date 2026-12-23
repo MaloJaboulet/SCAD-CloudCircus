@@ -1,0 +1,23 @@
+.ram {
+	--h: calc(var(--w) * 0.3);
+	width: var(--w);
+	height: var(--h);
+	display: inline-block;
+}
+
+.ram-stick {
+	width: 100%;
+	height: 100%;
+	transform-origin: center;
+	animation: ram-spin 2.4s linear infinite;
+}
+
+.ram-stick svg { display: block; width: 100%; height: 100%; }
+
+@keyframes ram-spin {
+	to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.ram-stick { animation-duration: 8s; }
+}
