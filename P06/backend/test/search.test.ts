@@ -44,7 +44,44 @@ for (const configuration of configurations) {
 
 		const regex = await send('POST', '/search', { pattern: 'a{3}$', patternType: 'regex' });
 		if (configuration.mode === 'searchable') assert.equal(regex.status, 422);
-		else assert.deepEqual((await regex.json()).matches, [{ recordId: 1, offset: 0 }]);
+		else assert.deepEqual((await regex.json()).matches, [{ recordId: 1, offset: 0, snippet: 'aaa', snippetOffset: 0, matchLength: 3 }]);
+	});
+
+	test(`snippets with ${configuration.conventional?.algorithm ?? configuration.mode}`, async () => {
+		const send = createClient();
+		await send('PUT', '/configuration', configuration);
+		const filler = 'x'.repeat(50);
+		const records = [
+			'Hello',
+			`${filler}hello${filler}`,
+			`…ä€😀 hello 😀€ä…`,
+			// The emojis lie across the 40 character border and must not be cut in half.
+			`😀${'x'.repeat(39)}hello${'x'.repeat(39)}😀`,
+		];
+		await send('POST', '/records', { records });
+		const search = async (query: object) => (await (await send('POST', '/search', query)).json()).matches;
+
+		const side = 'x'.repeat(40);
+		assert.deepEqual(await search({ pattern: 'hello', caseSensitive: false }), [
+			{ recordId: 0, offset: 0, snippet: 'Hello', snippetOffset: 0, matchLength: 5 },
+			{ recordId: 1, offset: 50, snippet: `…${side}hello${side}…`, snippetOffset: 10, matchLength: 5 },
+			{ recordId: 2, offset: 6, snippet: records[2], snippetOffset: 0, matchLength: 5 },
+			{ recordId: 3, offset: 41, snippet: `…${'x'.repeat(39)}hello${'x'.repeat(39)}…`, snippetOffset: 2, matchLength: 5 },
+		]);
+
+		// Very long matches are cut off, but report their full length.
+		const long = 'y'.repeat(300);
+		await send('POST', '/records', { records: [`a${long}b`] });
+		assert.deepEqual(await search({ pattern: long }), [
+			{ recordId: 4, offset: 1, snippet: `a${'y'.repeat(200)}…`, snippetOffset: 0, matchLength: 300 },
+		]);
+
+		// Every returned match has a snippet, also with a high limit.
+		await send('DELETE', '/records', undefined);
+		await send('POST', '/records', { records: Array.from({ length: 10_000 }, (_, i) => `line ${i}`) });
+		const all = await search({ pattern: 'line', limit: 10_000 });
+		assert.equal(all.length, 10_000);
+		assert.ok(all.every((match: any) => match.snippet === `line ${match.recordId}`));
 	});
 }
 
