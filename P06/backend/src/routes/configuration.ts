@@ -108,16 +108,6 @@ function isCompressionConfig(body: unknown): body is CompressionConfig {
 				&& conventional.level <= 22;
 		}
 		case 'searchable':
-		case 'computable': {
-			if ('conventional' in configuration || typeof configuration.searchable !== 'object' || configuration.searchable === null) {
-				return false;
-			}
-
-			const searchable = configuration.searchable as Record<string, unknown>;
-			return searchable.technique === 'fm-index'
-				|| searchable.technique === 'compressed-suffix-array'
-				|| searchable.technique === 'other';
-		}
 		default:
 			return false;
 	}
@@ -137,7 +127,5 @@ function isSupportedConfiguration(configuration: CompressionConfig): boolean {
 		}
 		case 'searchable':
 			return configuration.searchable?.technique === 'fm-index';
-		case 'computable':
-			return false;
 	}
 }

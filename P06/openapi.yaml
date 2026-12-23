@@ -453,7 +453,7 @@ components:
           type: string
     CompressionMode:
       type: string
-      enum: [none, conventional, searchable, computable]
+      enum: [none, conventional, searchable]
     OperationType:
       type: string
       enum: [ingest, search, count, reconfigure]
@@ -507,7 +507,7 @@ components:
       required: [mode]
       description: >
         `conventional` is required when mode is `conventional`; `searchable` is
-        required when mode is `searchable` or `computable`. For `none` both
+        required when mode is `searchable`. For `none` both
         must be omitted.
       properties:
         mode:

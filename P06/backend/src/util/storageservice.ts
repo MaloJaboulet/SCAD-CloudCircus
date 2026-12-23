@@ -18,14 +18,12 @@ const SEARCH_STRATEGIES: Record<CompressionMode, string> = {
 	none: 'scan-uncompressed',
 	conventional: 'decompress-then-scan',
 	searchable: 'direct-on-compressed',
-	computable: 'direct-on-compressed',
 };
 
 const INGEST_STRATEGIES: Record<CompressionMode, string> = {
 	none: 'in-memory',
 	conventional: 'compress',
 	searchable: 'build-fm-index',
-	computable: 'build-fm-index',
 };
 
 /** Keeps all records in RAM, in the format of the active configuration. */
