@@ -11,7 +11,7 @@ export function useRun() {
 }
 
 export function Out({ s: state, render }) {
-  if (state.loading) return <RamLoader size={70} />;
+  if (state.loading) return <RamLoader />;
   if (state.error) return <p className="err">ERROR {state.error}</p>;
   if (state.data === undefined) return null;
   if (state.data === null) return <p className="note">done</p>;
