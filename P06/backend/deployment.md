@@ -85,13 +85,26 @@ and the API and gateway `scad-p06-gateway`:
    | `frontend-runtime`       | frontend         | `secretmanager.secretAccessor` on `scad-p06-key`                      |
    | `api-gateway-backend`    | API Gateway      | `run.invoker` on `backend-wasm` and `metrics` (metrics: set by script) |
 
-3. After the first backend deployment, grant the two `run.invoker` roles that no script sets:
+   Replace the `<...>` placeholders with the values from the table:
 
    ```powershell
-   gcloud run services add-iam-policy-binding backend-docker --region europe-west6 --project scad-p06 `
-     --member serviceAccount:backend-wasm-runtime@scad-p06.iam.gserviceaccount.com --role roles/run.invoker
-   gcloud run services add-iam-policy-binding backend-wasm --region europe-west6 --project scad-p06 `
-     --member serviceAccount:api-gateway-backend@scad-p06.iam.gserviceaccount.com --role roles/run.invoker
+   # Create an account (once for each of the five)
+   gcloud iam service-accounts create "<account>" --project scad-p06
+
+   # datastore.user / datastore.viewer
+   gcloud projects add-iam-policy-binding scad-p06 --condition=None `
+     --member "serviceAccount:<account>@scad-p06.iam.gserviceaccount.com" --role "roles/<role>"
+
+   # secretmanager.secretAccessor
+   gcloud secrets add-iam-policy-binding scad-p06-key --project scad-p06 `
+     --member "serviceAccount:<account>@scad-p06.iam.gserviceaccount.com" --role roles/secretmanager.secretAccessor
+   ```
+
+3. After the first backend deployment, grant `run.invoker` on `backend-docker` and `backend-wasm` (the services must exist first):
+
+   ```powershell
+   gcloud run services add-iam-policy-binding "<service>" --region europe-west6 --project scad-p06 `
+     --member "serviceAccount:<account>@scad-p06.iam.gserviceaccount.com" --role roles/run.invoker
    ```
 
 4. Put the Cloud Run URLs of `backend-wasm` and `metrics` into `openapi.yaml` and run `.\deploy-p06-gateway.ps1`.
