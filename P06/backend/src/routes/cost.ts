@@ -23,7 +23,7 @@ const defaultAssumptions: CostAssumptions = {
 		+ 'Converted at 0.865 CHF/USD (SNB, 2026-12-22), https://www.snb.ch/en/srv/current_interest_exchange_rates.',
 };
 
-export function createCostRoutes(storage: StorageService) {
+export function createCostRoutes(storage: StorageService, getAverageSearchDurationMs: () => number | undefined) {
 	const cost = new Hono();
 
 	cost.get('/cost', (c) => {
@@ -38,7 +38,7 @@ export function createCostRoutes(storage: StorageService) {
 
 		const assumptions = { ...defaultAssumptions, storageDurationDays, searchesPerDay };
 		const { configuration, rawSizeBytes, storedSizeBytes, reservedTemporaryBytes } = storage.getStatus();
-		const avgSearchDurationMs = storage.getAverageSearchDurationMs();
+		const avgSearchDurationMs = getAverageSearchDurationMs();
 		const peakMemoryBytes = storedSizeBytes + reservedTemporaryBytes;
 		const memoryCost = (peakMemoryBytes / BYTES_PER_GB) * assumptions.ramPricePerGbMonth * (storageDurationDays / DAYS_PER_MONTH);
 		// Treat measured search time as time on one vCPU. Searches without samples contribute zero.

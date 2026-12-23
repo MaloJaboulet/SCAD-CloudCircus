@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import type { CompressorFactory } from './core/compression';
 import type { MetricsStore } from './core/metrics';
 import type { MetricEvent } from './types';
 import { problem } from './problem';
@@ -23,11 +24,25 @@ export type BackendEnv = {
 /**
  * Builds the Hono app shared by both containers.
  * The API key (X-API-Key) is checked by Google API Gateway, not here.
+ * Without `createCompressor`, conventional compression is not available.
  */
-export function createApp(runtime: Runtime, metricsStore?: MetricsStore) {
+export function createApp(runtime: Runtime, metricsStore?: MetricsStore, createCompressor?: CompressorFactory) {
 	const app = new Hono<BackendEnv>();
-	const storage = new StorageService();
+	const storage = new StorageService(createCompressor);
+	let searchDurationMs = 0;
+	let searchCount = 0;
+	const resetSearchTimings = () => {
+		searchDurationMs = 0;
+		searchCount = 0;
+	};
+	const getAverageSearchDurationMs = () => searchCount > 0 ? searchDurationMs / searchCount : undefined;
 	const writeMetrics = async (event: MetricEvent): Promise<boolean> => {
+		if (event.operation === 'search') {
+			searchDurationMs += event.execution.durationMs;
+			searchCount++;
+		} else if (event.operation === 'ingest' || event.operation === 'reconfigure') {
+			resetSearchTimings();
+		}
 		if (!metricsStore) return false;
 		await metricsStore.write(event);
 		return true;
@@ -43,8 +58,8 @@ export function createApp(runtime: Runtime, metricsStore?: MetricsStore) {
 
 	app.route('/', createSystemRoutes(storage));
 	app.route('/', createConfigurationRoutes(storage));
-	app.route('/', createDataRoutes(storage));
-	app.route('/', createCostRoutes(storage));
+	app.route('/', createDataRoutes(storage, resetSearchTimings));
+	app.route('/', createCostRoutes(storage, getAverageSearchDurationMs));
 	app.route('/', metrics);
 
 	app.notFound((c) => problem(c, 404, 'Not Found', `No route for ${c.req.method} ${c.req.path}.`));

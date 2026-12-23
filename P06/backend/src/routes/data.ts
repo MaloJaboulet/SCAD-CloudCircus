@@ -1,13 +1,15 @@
 import { Hono, type Context } from 'hono';
 import type { BackendEnv } from '../app';
 import type { StorageService } from '../util/storageservice';
-import { problem, notImplemented } from '../problem';
-import type { IngestRequest, SearchRequest } from '../types';
+import { problem } from '../problem';
+import { recordMetrics } from '../record-metrics';
+import { toRegExp } from '../search/blocks';
+import type { CountResult, IngestRequest, SearchRequest, SearchResult } from '../types';
 
 const DEFAULT_LIMIT = 100;
 const MAX_LIMIT = 10_000;
 
-export function createDataRoutes(storage: StorageService) {
+export function createDataRoutes(storage: StorageService, resetSearchTimings: () => void) {
     const data = new Hono<BackendEnv>();
 
     data.post('/records', async (c) => {
@@ -22,28 +24,31 @@ export function createDataRoutes(storage: StorageService) {
             return problem(c, 400, 'Bad Request', 'Request body must contain a non-empty array of string records.');
         }
 
-				const result = storage.ingest(body.records)
+        const result = storage.ingest(body.records);
+        await recordMetrics(c, storage, 'ingest', result.execution);
         return c.json(result, 201);
     });
 
     data.delete('/records', (c) => {
         storage.clear();
+        resetSearchTimings();
         return c.body(null, 204);
     });
 
-    // TODO: search and count without compression and with conventional compression.
     data.post('/search', async (c) => {
-        if (!storage.isSearchable) return notImplemented('search')(c);
-        const query = await readQuery(c);
+        const query = await readQuery(c, storage);
         if (query instanceof Response) return query;
-        return c.json(storage.search(query.pattern, query.limit ?? DEFAULT_LIMIT, query.caseSensitive ?? true));
+        const result = storage.search(query, query.limit ?? DEFAULT_LIMIT);
+        await recordMetrics(c, storage, 'search', result.execution);
+        return c.json<SearchResult>(result);
     });
 
     data.post('/count', async (c) => {
-        if (!storage.isSearchable) return notImplemented('countMatches')(c);
-        const query = await readQuery(c);
+        const query = await readQuery(c, storage);
         if (query instanceof Response) return query;
-        return c.json(storage.count(query.pattern, query.caseSensitive ?? true));
+        const result = storage.count(query);
+        await recordMetrics(c, storage, 'count', result.execution);
+        return c.json<CountResult>(result);
     });
 
     return data;
@@ -60,8 +65,8 @@ function isIngestRequest(body: unknown): body is IngestRequest {
 	);
 }
 
-/** Reads the body of a search or count request. Returns an error response if it is invalid or asks for a regex. */
-async function readQuery(c: Context): Promise<SearchRequest | Response> {
+/** Reads the body of a search or count request. Returns an error response if it is invalid or not supported. */
+async function readQuery(c: Context, storage: StorageService): Promise<SearchRequest | Response> {
 	let body: unknown;
 	try {
 		body = await c.req.json();
@@ -72,7 +77,14 @@ async function readQuery(c: Context): Promise<SearchRequest | Response> {
 		return problem(c, 400, 'Bad Request', 'Request body must contain a non-empty pattern and only valid options.');
 	}
 	if (body.patternType === 'regex') {
-		return problem(c, 422, 'Unprocessable Content', 'Searchable compression supports substring search only, not regex.');
+		if (storage.getConfiguration().mode === 'searchable') {
+			return problem(c, 422, 'Unprocessable Content', 'Searchable compression supports substring search only, not regex.');
+		}
+		try {
+			toRegExp(body);
+		} catch {
+			return problem(c, 400, 'Bad Request', 'The pattern is not a valid regular expression.');
+		}
 	}
 	return body;
 }
