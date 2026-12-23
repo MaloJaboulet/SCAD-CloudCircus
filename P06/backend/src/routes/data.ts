@@ -9,7 +9,7 @@ import type { CountResult, IngestRequest, SearchRequest, SearchResult } from '..
 const DEFAULT_LIMIT = 100;
 const MAX_LIMIT = 10_000;
 
-export function createDataRoutes(storage: StorageService) {
+export function createDataRoutes(storage: StorageService, resetSearchTimings: () => void) {
     const data = new Hono<BackendEnv>();
 
     data.post('/records', async (c) => {
@@ -31,6 +31,7 @@ export function createDataRoutes(storage: StorageService) {
 
     data.delete('/records', (c) => {
         storage.clear();
+        resetSearchTimings();
         return c.body(null, 204);
     });
 
