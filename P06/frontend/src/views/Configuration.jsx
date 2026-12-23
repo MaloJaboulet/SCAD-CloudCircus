@@ -177,7 +177,7 @@ export function Configuration() {
           render={(reconfigurationResult) => (
             <>
               <p>
-                {configurationLabel(reconfigurationResult.status.configuration)} · stored {bytes(reconfigurationResult.status.storedSizeBytes)} · ratio {formatRatio(reconfigurationResult.status.compressionRatio)}
+                {configurationLabel(reconfigurationResult.status.configuration)} | stored {bytes(reconfigurationResult.status.storedSizeBytes)} | ratio {formatRatio(reconfigurationResult.status.compressionRatio)}
               </p>
               <Exec e={reconfigurationResult.execution} />
             </>

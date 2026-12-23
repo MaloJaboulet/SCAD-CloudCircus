@@ -20,7 +20,7 @@ export function Status() {
           render={(healthData) => (
             <p>
               {healthData.status}
-              {healthData.version ? ` · v${healthData.version}` : ''}
+              {healthData.version ? ` | v${healthData.version}` : ''}
             </p>
           )}
         />

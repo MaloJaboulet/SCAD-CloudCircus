@@ -38,7 +38,7 @@ export function Records() {
           render={(ingestResult) => (
             <>
               <p>
-                Current upload: {ingestResult.ingestedRecords} records · raw {bytes(ingestResult.ingestedRawBytes)} · stored {bytes(ingestResult.ingestedStoredBytes)}
+                Current upload: {ingestResult.ingestedRecords} records | raw {bytes(ingestResult.ingestedRawBytes)} | stored {bytes(ingestResult.ingestedStoredBytes)}
               </p>
               <Exec e={ingestResult.execution} />
             </>
@@ -59,7 +59,7 @@ export function Records() {
           render={(ingestResult) => (
             <>
               <p>
-                Current upload: {ingestResult.ingestedRecords} records · raw {bytes(ingestResult.ingestedRawBytes)} · stored {bytes(ingestResult.ingestedStoredBytes)}
+                Current upload: {ingestResult.ingestedRecords} records | raw {bytes(ingestResult.ingestedRawBytes)} | stored {bytes(ingestResult.ingestedStoredBytes)}
               </p>
               <Exec e={ingestResult.execution} />
             </>
@@ -71,7 +71,7 @@ export function Records() {
           s={totalState}
           render={(status) => (
             <p>
-              {status.recordCount} records · raw {bytes(status.rawSizeBytes)} · stored {bytes(status.storedSizeBytes)}
+              {status.recordCount} records | raw {bytes(status.rawSizeBytes)} | stored {bytes(status.storedSizeBytes)}
             </p>
           )}
         />

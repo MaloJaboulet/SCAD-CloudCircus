@@ -110,7 +110,7 @@ function renderSnippet(match, searchResult) {
     return (
       <>
         Pattern <mark className="search-highlight">{searchResult.pattern}</mark>
-        <span> · text excerpt unavailable in the search response</span>
+        <span> | text excerpt unavailable in the search response</span>
       </>
     );
   }
