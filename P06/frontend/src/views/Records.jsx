@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api, bytes } from '../api.js';
 import { Exec, Field, Out, Section, useRun } from '../ui.jsx';
 
@@ -8,9 +8,23 @@ export function Records() {
   const [ingestState, runIngest] = useRun();
   const [fileIngestState, runFileIngest] = useRun();
   const [clearState, runClear] = useRun();
+  const [totalState, runTotal] = useRun();
 
-  const submitRecords = () => runIngest(() => api.ingest(recordText.split('\n').filter((record) => record.length)));
-  const uploadRecordsFile = () => recordFile && runFileIngest(() => api.ingestFile(recordFile));
+  const refreshTotal = () => runTotal(api.status);
+  useEffect(() => {
+    refreshTotal();
+  }, []);
+
+  const submitRecords = () => runIngest(async () => {
+    const result = await api.ingest(recordText.split('\n').filter((record) => record.length));
+    refreshTotal();
+    return result;
+  });
+  const uploadRecordsFile = () => recordFile && runFileIngest(async () => {
+    const result = await api.ingestFile(recordFile);
+    refreshTotal();
+    return result;
+  });
 
   return (
     <>
@@ -24,7 +38,7 @@ export function Records() {
           render={(ingestResult) => (
             <>
               <p>
-                {ingestResult.ingestedRecords} records · raw {bytes(ingestResult.rawBytes)} · stored {bytes(ingestResult.storedBytes)}
+                Current upload: {ingestResult.ingestedRecords} records | raw {bytes(ingestResult.ingestedRawBytes)} | stored {bytes(ingestResult.ingestedStoredBytes)}
               </p>
               <Exec e={ingestResult.execution} />
             </>
@@ -45,15 +59,29 @@ export function Records() {
           render={(ingestResult) => (
             <>
               <p>
-                {ingestResult.ingestedRecords} records · raw {bytes(ingestResult.rawBytes)} · stored {bytes(ingestResult.storedBytes)}
+                Current upload: {ingestResult.ingestedRecords} records | raw {bytes(ingestResult.ingestedRawBytes)} | stored {bytes(ingestResult.ingestedStoredBytes)}
               </p>
               <Exec e={ingestResult.execution} />
             </>
           )}
         />
       </Section>
+      <Section title="Total stored data">
+        <Out
+          s={totalState}
+          render={(status) => (
+            <p>
+              {status.recordCount} records | raw {bytes(status.rawSizeBytes)} | stored {bytes(status.storedSizeBytes)}
+            </p>
+          )}
+        />
+      </Section>
       <Section title="Delete all records">
-        <button onClick={() => window.confirm('Delete ALL stored records?') && runClear(api.clear)}>
+        <button onClick={() => window.confirm('Delete ALL stored records?') && runClear(async () => {
+          await api.clear();
+          refreshTotal();
+          return null;
+        })}>
           Delete all
         </button>
         <Out s={clearState} />

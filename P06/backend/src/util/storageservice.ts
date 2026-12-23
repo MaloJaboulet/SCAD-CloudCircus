@@ -57,11 +57,13 @@ export class StorageService {
 	}
 
 	getStatus(): StorageStatus {
+		const storedSizeBytes = this.storedBytes();
 		return {
 			configuration: this.configuration,
 			recordCount: this.blocks.reduce((sum, block) => sum + block.recordCount, 0),
 			rawSizeBytes: this.rawBytes,
-			storedSizeBytes: this.storedBytes(),
+			storedSizeBytes,
+			compressionRatio: storedSizeBytes > 0 ? this.rawBytes / storedSizeBytes : undefined,
 			reservedTemporaryBytes: this.temporaryBytes(),
 		};
 	}
@@ -137,11 +139,16 @@ export class StorageService {
 		this.benchmarks = new Map();
 		const durationMs = performance.now() - start;
 
-		this.rawBytes += block.rawBytes;
+		const ingestedRawBytes = block.rawBytes;
+		this.rawBytes += ingestedRawBytes;
+		const totalStatus = this.getStatus();
 		return {
 			ingestedRecords: records.length,
-			rawBytes: this.rawBytes,
-			storedBytes: this.storedBytes(),
+			ingestedRawBytes,
+			ingestedStoredBytes: block.storedBytes,
+			totalRecords: totalStatus.recordCount,
+			rawBytes: totalStatus.rawSizeBytes,
+			storedBytes: totalStatus.storedSizeBytes,
 			execution: {
 				durationMs,
 				decompressionRequired: false,

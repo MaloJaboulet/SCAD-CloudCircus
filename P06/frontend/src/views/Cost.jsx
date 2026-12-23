@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api, bytes, configurationLabel } from '../api.js';
+import { api, bytes, configurationLabel, formatRatio } from '../api.js';
 import { Field, Out, Section, Table, useRun } from '../ui.jsx';
 
 const formatCost = (amount, currency) => {
@@ -25,7 +25,7 @@ const renderCostTable = (costReport, showSource = false) => (
       Estimated total: {costReport.cheapestIndex != null
         ? formatCost(costReport.items[costReport.cheapestIndex]?.totalCost, costReport.currency)
         : '–'}
-      {' · cheapest: '}
+      {' | cheapest: '}
       {configurationLabel(costReport.items[costReport.cheapestIndex]?.configuration) || '–'}
     </p>
     <Table
@@ -36,7 +36,7 @@ const renderCostTable = (costReport, showSource = false) => (
         bytes(costItem.storedBytes),
         bytes(costItem.reservedTemporaryBytes),
         bytes(costItem.peakMemoryBytes),
-        costItem.compressionRatio?.toFixed(2) ?? '–',
+        formatRatio(costItem.compressionRatio),
         formatDuration(costItem.avgSearchDurationMs),
         formatCost(costItem.memoryCost, costReport.currency),
         costItem.estimationSource === 'unavailable' ? '–' : formatCost(costItem.computeCost, costReport.currency),
