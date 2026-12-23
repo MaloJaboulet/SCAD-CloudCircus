@@ -61,12 +61,7 @@ The backend script does not stop when a Docker build or push fails, so check its
 After a change to `openapi.yaml`, also update the gateway:
 
 ```powershell
-$ConfigId = "p06-config-$([DateTimeOffset]::UtcNow.ToUnixTimeSeconds())"
-gcloud api-gateway api-configs create $ConfigId `
-  --api scad-p06-gateway --project scad-p06 --openapi-spec P06\openapi.yaml `
-  --backend-auth-service-account api-gateway-backend@scad-p06.iam.gserviceaccount.com
-gcloud api-gateway gateways update scad-p06-gateway `
-  --api scad-p06-gateway --api-config $ConfigId --location europe-west1 --project scad-p06
+.\deploy-p06-gateway.ps1
 ```
 
 ## First-time setup
@@ -99,7 +94,7 @@ and the API and gateway `scad-p06-gateway`:
      --member serviceAccount:api-gateway-backend@scad-p06.iam.gserviceaccount.com --role roles/run.invoker
    ```
 
-4. Put the Cloud Run URLs of `backend-wasm` and `metrics` into `openapi.yaml` and update the gateway (see above).
+4. Put the Cloud Run URLs of `backend-wasm` and `metrics` into `openapi.yaml` and run `.\deploy-p06-gateway.ps1`.
 
 ## Check
 
