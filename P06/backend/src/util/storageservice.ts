@@ -9,6 +9,8 @@ export class StorageService {
 	/** Used when searchable is on: one index per ingest, so existing data is not compressed again. */
 	private indexes: FmIndex[] = [];
 	private rawBytes = 0;
+	private searchDurationMs = 0;
+	private searchCount = 0;
 
 	private configuration: CompressionConfig = { mode: 'none' };
 
@@ -17,27 +19,34 @@ export class StorageService {
 	}
 
 	getStatus(): StorageStatus {
-		const encoder = new TextEncoder();
-		const rawSizeBytes = this.records.reduce((total, record) => total + encoder.encode(record).byteLength, 0);
 		return {
 			configuration: this.configuration,
-			recordCount: this.records.length,
-			rawSizeBytes,
-			storedSizeBytes: rawSizeBytes,
+			recordCount: this.searchable ? this.indexes.reduce((total, index) => total + index.recordCount, 0) : this.records.length,
+			rawSizeBytes: this.rawBytes,
+			storedSizeBytes: this.storedBytes(),
 			reservedTemporaryBytes: 0,
 		};
 	}
 
+	getAverageSearchDurationMs(): number | undefined {
+		return this.searchCount > 0 ? this.searchDurationMs / this.searchCount : undefined;
+	}
+
 	reconfigure(configuration: CompressionConfig): ReconfigureResult {
+		const start = performance.now();
+		const searchable = configuration.mode === 'searchable';
+		const buildsIndex = searchable && !this.searchable && this.records.length > 0;
+		const restoresRecords = !searchable && this.searchable && this.indexes.length > 0;
+		this.setSearchable(searchable);
 		this.configuration = configuration;
 
 		return {
 			status: this.getStatus(),
 			execution: {
-				durationMs: 0,
-				decompressionRequired: false,
-				peakTemporaryMemoryBytes: 0,
-				strategy: 'in-memory',
+				durationMs: performance.now() - start,
+				decompressionRequired: restoresRecords,
+				peakTemporaryMemoryBytes: buildsIndex || restoresRecords ? undefined : 0,
+				strategy: buildsIndex ? 'build-fm-index' : restoresRecords ? 'restore-records' : 'in-memory',
 			},
 		};
 	}
@@ -57,6 +66,7 @@ export class StorageService {
 			this.indexes = [];
 		}
 		this.searchable = searchable;
+		this.resetSearchTimings();
 	}
 
 	ingest(records: string[]): IngestResult {
@@ -67,6 +77,7 @@ export class StorageService {
 
 		const encoder = new TextEncoder();
 		this.rawBytes += records.reduce((total, record) => total + encoder.encode(record).byteLength, 0);
+		this.resetSearchTimings();
 		return {
 			ingestedRecords: records.length,
 			rawBytes: this.rawBytes,
@@ -92,13 +103,16 @@ export class StorageService {
 			}
 			firstRecordId += index.recordCount;
 		}
+		const execution = directExecution(start);
+		this.searchDurationMs += execution.durationMs;
+		this.searchCount++;
 		return {
 			pattern,
 			patternType: 'substring',
 			matchCount,
 			matches,
 			truncated: matchCount > matches.length,
-			execution: directExecution(start),
+			execution,
 		};
 	}
 
@@ -113,6 +127,12 @@ export class StorageService {
 		this.records = [];
 		this.indexes = [];
 		this.rawBytes = 0;
+		this.resetSearchTimings();
+	}
+
+	private resetSearchTimings(): void {
+		this.searchDurationMs = 0;
+		this.searchCount = 0;
 	}
 
 	private countInIndexes(pattern: string, caseSensitive: boolean): number {

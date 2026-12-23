@@ -61,3 +61,14 @@ Set the `API_KEY` environment variable when calling through API Gateway.
 
 See [`../openapi.yaml`](../openapi.yaml). Errors use `application/problem+json`.
 The [Jolie metrics service](../metrics/README.md) reads and aggregates events from Firestore.
+
+`GET /cost` estimates the current dataset's RAM and search costs in CHF. The defaults
+are 30 days of storage and five searches per day. `storageDurationDays` and
+`searchesPerDay` override these values for one report.
+
+The estimate prices stored data plus reserved temporary memory for the full storage
+period. It uses decimal GB and a 30-day month. Search elapsed time is treated as
+time on one vCPU and averaged over completed searches since the last dataset or
+configuration change. Until a search is measured, the report omits the average and
+reports zero compute cost. The estimate covers dataset RAM and search time at
+list rates before free-tier credits and discounts.

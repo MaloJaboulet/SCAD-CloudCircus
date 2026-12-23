@@ -4,7 +4,7 @@ import type { MetricEvent } from './types';
 import { problem } from './problem';
 import { StorageService } from './util/storageservice';
 import { createConfigurationRoutes } from './routes/configuration';
-import { cost } from './routes/cost';
+import { createCostRoutes } from './routes/cost';
 import { createDataRoutes } from './routes/data';
 import { metrics } from './routes/metrics';
 import { createSystemRoutes } from './routes/system';
@@ -44,7 +44,7 @@ export function createApp(runtime: Runtime, metricsStore?: MetricsStore) {
 	app.route('/', createSystemRoutes(storage));
 	app.route('/', createConfigurationRoutes(storage));
 	app.route('/', createDataRoutes(storage));
-	app.route('/', cost);
+	app.route('/', createCostRoutes(storage));
 	app.route('/', metrics);
 
 	app.notFound((c) => problem(c, 404, 'Not Found', `No route for ${c.req.method} ${c.req.path}.`));
